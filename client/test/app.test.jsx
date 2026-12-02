@@ -13,7 +13,7 @@ test('restores an existing session on the homepage and sign-out returns to the l
  global.fetch=jest.fn(async(url,options={})=>{
   if(url.endsWith('/auth/logout')) return response(204,null);
   if(url.endsWith('/me')) return response(200,account);
-  return response(200,url.includes('/groups') ? [] : progress);
+  return response(200,url.includes('/groups') || url.endsWith('/events') ? [] : progress);
  });
  render(<App/>);
  expect(await screen.findByRole('heading',{name:'Welcome back, Student'})).toBeInTheDocument();
@@ -27,7 +27,7 @@ test('sign-in reaches the actual personal dashboard with session-based requests'
  global.fetch=jest.fn(async(url,options={})=>{
   if(url.endsWith('/auth/login')) { authenticated=true; return response(200,{user:account}); }
   if(url.endsWith('/me')) return authenticated ? response(200,account) : response(401,{error:'Please sign in.'});
-  return response(200,url.includes('/groups') ? [] : progress);
+  return response(200,url.includes('/groups') || url.endsWith('/events') ? [] : progress);
  });
  render(<App/>);
  await screen.findByRole('heading',{name:'Sign in'});
@@ -41,7 +41,7 @@ test('sign-in reaches the actual personal dashboard with session-based requests'
 });
 test('homepage links reach the personal dashboard and the groups route', async()=>{
  const user=userEvent.setup();
- global.fetch=jest.fn(async url=>url.endsWith('/me')?response(200,account):url.includes('/groups')?response(200,[]):response(200,progress));
+ global.fetch=jest.fn(async url=>url.endsWith('/me')?response(200,account):url.includes('/groups')||url.endsWith('/events')?response(200,[]):response(200,progress));
  render(<App/>);
  await screen.findByRole('heading',{name:'Welcome back, Student'});
  await user.click(screen.getByRole('link',{name:'Open my habits'}));
@@ -51,4 +51,24 @@ test('homepage links reach the personal dashboard and the groups route', async()
  await user.click(screen.getByRole('link',{name:'Groups'}));
  expect(await screen.findByRole('heading',{name:'Groups'})).toBeInTheDocument();
  expect(await screen.findByRole('heading',{name:'No groups yet'})).toBeInTheDocument();
+});
+test('the group detail route renders that group', async()=>{
+ global.fetch=jest.fn(async url=>{
+  if(url.endsWith('/me')) return response(200,account);
+  if(url==='/api/groups/7') return response(200,{id:7,name:'Chem Lab',course:null,description:null,meeting_info:null,creator_id:1,creator_name:'Student',member_count:1,is_member:true,is_owner:true,members:[{id:1,name:'Student'}]});
+  if(url==='/api/groups/7/events') return response(200,[]);
+  return response(200,url.includes('/groups')||url.endsWith('/events')?[]:progress);
+ });
+ window.location.hash='#/groups/7';
+ render(<App/>);
+ expect(await screen.findByRole('heading',{name:'Chem Lab'})).toBeInTheDocument();
+ expect(screen.getByRole('heading',{name:'Upcoming events'})).toBeInTheDocument();
+});
+test('the account name in the header opens the account page', async()=>{
+ global.fetch=jest.fn(async url=>url.endsWith('/me')?response(200,account):response(200,url.includes('/groups')||url.endsWith('/events')?[]:progress));
+ render(<App/>);
+ await screen.findByRole('heading',{name:'Welcome back, Student'});
+ await userEvent.setup().click(screen.getByRole('link',{name:'Student'}));
+ expect(await screen.findByRole('heading',{name:'Account'})).toBeInTheDocument();
+ expect(screen.getByLabelText('Name')).toHaveValue('Student');
 });

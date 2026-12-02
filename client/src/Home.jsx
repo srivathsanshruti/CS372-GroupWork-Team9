@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import SiteHeader from './components/SiteHeader';
+import EventCard from './components/EventCard';
+import { localDate } from './api';
 import './style.css';
 
 export default function Home({ user, onSignOut, api, onSignedOut }) {
@@ -21,6 +23,33 @@ export default function Home({ user, onSignOut, api, onSignedOut }) {
       });
     return () => controller.abort();
   }, [api, attempt, onSignedOut]);
+
+  // Events load on their own so a failure here leaves the rest of the page.
+  const [events, setEvents] = useState(null);
+  const [eventsError, setEventsError] = useState('');
+  const [rsvpBusy, setRsvpBusy] = useState(false);
+  const loadEvents = useCallback(signal => api('/events', { signal })
+    .then(list => { if (!signal?.aborted) { setEvents(list); setEventsError(''); } })
+    .catch(error => {
+      if (signal?.aborted) return;
+      if (error.status === 401) onSignedOut();
+      else setEventsError(error.message);
+    }), [api, onSignedOut]);
+  useEffect(() => {
+    const controller = new AbortController();
+    loadEvents(controller.signal);
+    return () => controller.abort();
+  }, [loadEvents]);
+  async function rsvp(event, status) {
+    setRsvpBusy(true); setEventsError('');
+    try {
+      await api(`/events/${event.id}/rsvp`, status ? { method: 'PUT', body: { status } } : { method: 'DELETE' });
+      await loadEvents();
+    } catch (error) {
+      if (error.status === 401) onSignedOut();
+      else setEventsError(error.message);
+    } finally { setRsvpBusy(false); }
+  }
 
   const firstName = user.name.trim().split(/\s+/)[0];
   const habits = home?.progress.habits ?? [];
@@ -76,6 +105,7 @@ export default function Home({ user, onSignOut, api, onSignedOut }) {
                 </div>
               </li>)}</ul>}
           </section>
+          <div className="home-side">
           <section className="home-card" aria-labelledby="my-groups-heading">
             <div className="section-heading"><h2 id="my-groups-heading">My study groups</h2><a className="text-button" href="#/groups">Manage groups</a></div>
             {!home.groups.length ? <p className="empty-copy"><a href="#/groups">Find a study group.</a></p>
@@ -89,6 +119,14 @@ export default function Home({ user, onSignOut, api, onSignedOut }) {
                 {group.course && <span className="group-tag">{group.course}</span>}
               </li>)}</ul>}
           </section>
+          <section className="home-card" aria-labelledby="events-heading">
+            <div className="section-heading"><h2 id="events-heading">Upcoming events</h2></div>
+            {eventsError && <p className="feedback failure" role="alert">{eventsError}</p>}
+            {!events ? !eventsError && <p className="empty-copy" role="status">Loading events...</p>
+              : !events.length ? <p className="empty-copy">No upcoming events. Open a group to plan one.</p>
+              : <ul className="event-list">{events.map(event => <EventCard key={event.id} event={event} today={localDate()} busy={rsvpBusy} onRsvp={rsvp} />)}</ul>}
+          </section>
+          </div>
         </div>
       </>}
     </main>

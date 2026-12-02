@@ -106,7 +106,7 @@ export default function GroupsPage({ user, apiBase = '/api', onSignOut, onSigned
         {groups && groups.length > 0 && <ul className="group-list" aria-label="Groups" aria-busy={loading || saving}>
           {groups.map(group => <li key={group.id}>
             <div className="group-body">
-              <h3>{group.name} {group.course && <span className="group-tag">{group.course}</span>}</h3>
+              <h3><a href={`#/groups/${group.id}`}>{group.name}</a> {group.course && <span className="group-tag">{group.course}</span>}</h3>
               {group.description && <p className="group-description">{group.description}</p>}
               <p className="event-meta">
                 <span>{group.member_count} {group.member_count === 1 ? 'member' : 'members'}</span>
