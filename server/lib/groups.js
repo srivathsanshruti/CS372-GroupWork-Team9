@@ -102,11 +102,14 @@ async function joinGroup(db, userId, groupId) {
   }
 }
 
-// The owner cannot leave; they delete the group instead.
+// The owner cannot leave; they delete the group instead. Leaving also
+// removes the user's RSVPs to that group's events.
 async function leaveGroup(db, userId, groupId) {
   const result = await query(db, 'run', `DELETE FROM group_members WHERE group_id = ? AND user_id = ?
     AND NOT EXISTS (SELECT 1 FROM study_groups WHERE id = ? AND creator_id = ?)`, [groupId, userId, groupId, userId]);
-  return result.changes > 0;
+  if (!result.changes) return false;
+  await query(db, 'run', 'DELETE FROM rsvps WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE group_id = ?)', [userId, groupId]);
+  return true;
 }
 
 module.exports = {

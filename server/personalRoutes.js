@@ -1,5 +1,6 @@
 const express = require('express');
 const { query } = require('./lib/database');
+const { sessionUser } = require('./lib/auth');
 const { validDate, dayNumber, currentDate, summarize } = require('./lib/progress');
 
 function validHabit(body) {
@@ -15,7 +16,7 @@ function createPersonalRouter(db) {
   router.use(async (req, res, next) => {
     const userId = req.session?.userId;
     if (!Number.isSafeInteger(userId) || userId <= 0) return res.status(401).json({ error: 'Please sign in to view your habits.' });
-    const user = await query(db, 'get', 'SELECT id, name, email FROM users WHERE id = ?', [userId]);
+    const user = await sessionUser(db, req.session);
     if (!user) return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
     req.currentUser = user;
     try { req.today = currentDate(req.get('X-Time-Zone') || 'UTC'); }

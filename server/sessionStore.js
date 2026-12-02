@@ -24,7 +24,15 @@ class SQLiteSessionStore extends session.Store {
       await query(this.db, 'run', 'DELETE FROM auth_sessions WHERE expires_at <= ?', [Date.now()]);
     }).then(() => callback(null), callback);
   }
-  touch(sid, value, callback) { this.set(sid, value, callback); }
+  // Only extends a session that still exists. Using set here would re-insert
+  // a row that sign-out or a password change deleted while a request on that
+  // session was still running, bringing the session back.
+  touch(sid, value, callback = () => {}) {
+    this.ready.then(() => {
+      const expires = value.cookie?.expires ? new Date(value.cookie.expires).getTime() : Date.now() + 86400000;
+      return query(this.db, 'run', 'UPDATE auth_sessions SET data = ?, expires_at = ? WHERE sid = ?', [JSON.stringify(value), expires, sid]);
+    }).then(() => callback(null), callback);
+  }
   destroy(sid, callback = () => {}) {
     this.ready.then(() => query(this.db, 'run', 'DELETE FROM auth_sessions WHERE sid = ?', [sid]))
       .then(() => callback(null), callback);

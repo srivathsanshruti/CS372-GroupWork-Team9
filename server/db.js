@@ -2,7 +2,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const sqlite3 = require('sqlite3');
 
-const databasePath = path.join(__dirname, 'database', 'groupwork.db');
+// DATABASE_PATH lets a host keep the database on a persistent disk, for
+// example /var/data/groupwork.db on Render. Locally it stays in database/.
+const databasePath = process.env.DATABASE_PATH ? path.resolve(process.env.DATABASE_PATH) : path.join(__dirname, 'database', 'groupwork.db');
 
 // Resolve only after foreign-key enforcement is enabled on this connection.
 function openDatabase(filePath = databasePath) {

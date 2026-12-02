@@ -1,6 +1,8 @@
 const express = require('express');
-const { query } = require('./lib/database');
+const { requireUser, parseId } = require('./lib/auth');
 const groups = require('./lib/groups');
+const events = require('./lib/events');
+const { readEventFields, invalidEvent } = require('./eventRoutes');
 const { getGroupProgress } = require('./lib/groupProgress');
 const { currentDate, dayNumber } = require('./lib/progress');
 
@@ -22,9 +24,6 @@ function readGroupFields(body) {
   return fields.name ? fields : null;
 }
 
-// Route ids must be positive integers; anything else is treated as not found.
-const parseId = value => /^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
-
 // Query strings can repeat keys (?q=a&q=b); only single string values are used.
 // Returns null for text over the limit so the caller can reject it rather
 // than silently dropping the filter and returning every group.
@@ -38,14 +37,7 @@ function queryText(value, max) {
 // would otherwise answer unauthenticated /api/groups requests itself.
 function createGroupRouter(db) {
   const router = express.Router();
-  router.use(async (req, res, next) => {
-    const userId = req.session?.userId;
-    if (!Number.isSafeInteger(userId) || userId <= 0) return res.status(401).json({ error: 'Please sign in to view groups.' });
-    const user = await query(db, 'get', 'SELECT id, name, email FROM users WHERE id = ?', [userId]);
-    if (!user) return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
-    req.currentUser = user;
-    next();
-  });
+  router.use(requireUser(db, { message: 'Please sign in to view groups.' }));
   router.param('id', (req, res, next, value) => {
     req.groupId = parseId(value);
     if (!req.groupId) return res.status(404).json({ error: 'Group not found.' });
@@ -127,6 +119,25 @@ function createGroupRouter(db) {
     if (group.is_owner) return res.status(409).json({ error: 'Group creators cannot leave. Delete the group instead.' });
     if (!await groups.leaveGroup(db, req.currentUser.id, group.id)) return res.status(404).json({ error: 'You are not a member of this group.' });
     res.status(204).end();
+  });
+
+  // Events are visible only to members of the group.
+  router.get('/:id/events', async (req, res) => {
+    const group = await groups.getGroup(db, req.currentUser.id, req.groupId);
+    if (!group) return res.status(404).json({ error: 'Group not found.' });
+    if (!group.is_member) return res.status(403).json({ error: 'Join this group to see its events.' });
+    res.json(await events.listGroupEvents(db, req.currentUser.id, group.id, req.today));
+  });
+
+  router.post('/:id/events', async (req, res) => {
+    const group = await groups.getGroup(db, req.currentUser.id, req.groupId);
+    if (!group) return res.status(404).json({ error: 'Group not found.' });
+    if (!group.is_member) return res.status(403).json({ error: 'Join this group to add events.' });
+    const fields = readEventFields(req.body || {}, req.today);
+    if (!fields) return res.status(400).json({ error: invalidEvent });
+    const id = await events.createEvent(db, req.currentUser.id, group.id, fields);
+    if (!id) return res.status(403).json({ error: 'Join this group to add events.' });
+    res.status(201).json(await events.getEvent(db, req.currentUser.id, id));
   });
 
   return router;
