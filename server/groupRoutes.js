@@ -1,6 +1,8 @@
 const express = require('express');
 const { query } = require('./lib/database');
 const groups = require('./lib/groups');
+const { getGroupProgress } = require('./lib/groupProgress');
+const { currentDate, dayNumber } = require('./lib/progress');
 
 const LIMITS = { name: 100, course: 40, description: 1000, meeting_info: 200 };
 const invalidGroup = 'Enter a group name (up to 100 characters). Course (up to 40), description (up to 1000) and meeting info (up to 200) are optional.';
@@ -74,6 +76,18 @@ function createGroupRouter(db) {
     if (!group) return res.status(404).json({ error: 'Group not found.' });
     if (group.is_member) group.members = await groups.listMembers(db, group.id);
     res.json(group);
+  });
+
+  router.get('/:id/progress', async (req, res) => {
+    let asOf;
+    try { asOf = currentDate(req.get('X-Time-Zone') || 'UTC'); }
+    catch { return res.status(400).json({ error: 'Invalid time zone.' }); }
+    const from = new Date((dayNumber(asOf) - 6) * 86400000).toISOString().slice(0, 10);
+    const summary = await getGroupProgress(db, req.groupId, req.currentUser.id, asOf, from);
+    if (summary) return res.json(summary);
+    const group = await groups.getGroup(db, req.currentUser.id, req.groupId);
+    if (!group) return res.status(404).json({ error: 'Group not found.' });
+    res.status(403).json({ error: 'Join this group to view its progress.' });
   });
 
   router.put('/:id', async (req, res) => {

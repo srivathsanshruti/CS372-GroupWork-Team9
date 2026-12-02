@@ -28,8 +28,6 @@ status defaults to `active`. RSVP status is restricted to `attending` or
 `not_attending`. User deletion is restricted while referenced. Deleting a habit,
 study group, or event cascades to its dependent records.
 
-The personal progress API is implemented in `app.js`; `npm start` starts the
-normal server. See `../README.md` for authentication, the dashboard, tests, and integration.
-
-Check out `shruti-auth-and-progress` as described in the root README, then run
-the commands above inside `server` to create your local database.
+The app mounts personal routes and group routes in `app.js`. Run `npm start` here
+after building the frontend. See the root README for the full setup, API, tests,
+and demo checklist.

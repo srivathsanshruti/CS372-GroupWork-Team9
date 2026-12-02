@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPersonalApi } from './api';
 import SiteHeader from './components/SiteHeader';
+import GroupProgress from './components/GroupProgress';
 import GroupForm from './components/GroupForm';
 import './style.css';
 
@@ -14,6 +15,7 @@ export default function GroupsPage({ user, apiBase = '/api', onSignOut, onSigned
   const [search, setSearch] = useState(''), [query, setQuery] = useState('');
   const [course, setCourse] = useState(''), [mine, setMine] = useState(false);
   const [creating, setCreating] = useState(false), [deleting, setDeleting] = useState(null);
+  const [progressGroupId, setProgressGroupId] = useState(null);
   const [loading, setLoading] = useState(true), [saving, setSaving] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const requestVersion = useRef(0);
@@ -66,7 +68,9 @@ export default function GroupsPage({ user, apiBase = '/api', onSignOut, onSigned
     finally { if (mounted.current) setSaving(false); }
   }
   const join = group => mutate(() => api(`/groups/${group.id}/members`, { method: 'POST' }), `You joined ${group.name}.`);
-  const leave = group => mutate(() => api(`/groups/${group.id}/members/me`, { method: 'DELETE' }), `You left ${group.name}.`);
+  const leave = group => mutate(() => api(`/groups/${group.id}/members/me`, { method: 'DELETE' }), `You left ${group.name}.`, () => {
+    setProgressGroupId(current => current === group.id ? null : current);
+  });
   const remove = group => mutate(() => api(`/groups/${group.id}`, { method: 'DELETE' }), `${group.name} was deleted.`, () => setDeleting(null));
   const create = values => mutate(() => api('/groups', { method: 'POST', body: values }), 'Group created.', () => setCreating(false));
   const filtered = Boolean(query || course || mine);
@@ -86,7 +90,7 @@ export default function GroupsPage({ user, apiBase = '/api', onSignOut, onSigned
       <div className={'habits-layout' + (creating ? ' with-editor' : '')}><div>
         <div className="group-filters">
           <label className="visually-hidden" htmlFor="group-search">Search groups</label>
-          <input id="group-search" type="search" className="form-control" placeholder="Search by name, course or description" maxLength={100} value={search} onChange={event => setSearch(event.target.value)} />
+          <input id="group-search" type="search" className="form-control" placeholder="Search groups" maxLength={100} value={search} onChange={event => setSearch(event.target.value)} />
           <label className="visually-hidden" htmlFor="group-course-filter">Course</label>
           <select id="group-course-filter" className="form-select" value={course} onChange={event => setCourse(event.target.value)}>
             <option value="">All courses</option>
@@ -109,8 +113,16 @@ export default function GroupsPage({ user, apiBase = '/api', onSignOut, onSigned
                 <span>Created by {group.is_owner ? 'you' : group.creator_name}</span>
                 {group.meeting_info && <span>{group.meeting_info}</span>}
               </p>
+              {group.is_member && progressGroupId === group.id &&
+                <GroupProgress key={group.id} group={group} api={api} onSignedOut={onSignedOut} />}
+              {!group.is_member && <p className="event-meta">Members share weekly habit completion totals.</p>}
             </div>
             <div className="group-actions">
+              {group.is_member && <button type="button" className="btn btn-sm btn-outline-secondary"
+                aria-expanded={progressGroupId === group.id} aria-label={`Progress for ${group.name}`}
+                onClick={() => setProgressGroupId(current => current === group.id ? null : group.id)}>
+                Progress
+              </button>}
               {group.is_owner
                 ? <button className="text-button danger-text" disabled={saving} onClick={() => { setDeleting(group); setCreating(false); }} aria-label={`Delete ${group.name}`}>Delete</button>
                 : group.is_member

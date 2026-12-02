@@ -1,20 +1,7 @@
 # Group Work
 
-Local implementation of authentication and the personal habits/progress feature.
+A local final-demo prototype for tracking study habits and finding study groups.
 Uses React, Bootstrap, Express, SQLite, bcrypt, express-session, and Jest.
-Feature branch: `shruti-auth-and-progress`.
-
-## Get the branch
-
-From an existing checkout with no uncommitted changes:
-
-```sh
-git fetch origin
-git switch --track origin/shruti-auth-and-progress
-```
-
-If the branch already exists locally, use `git switch shruti-auth-and-progress`
-and `git pull --ff-only`. Review and integrate through a pull request into `main`.
 
 ## Run locally
 
@@ -50,50 +37,29 @@ Vite proxies `/api` to the backend. Stop either server with Ctrl+C.
 - Overall/per-habit progress and history with all-time, seven-day and thirty-day windows.
 - Server-side user ownership checks on every personal read and write.
 - Study groups: create, browse, search, filter by course, join, leave, edit and
-  delete, with creator-only edits and member-only member lists.
+  delete, with creator-only edit and delete APIs and member-only member lists.
+- Home loads saved habits and current group memberships.
+- Group members can open a seven-day progress summary based on actual habit completions.
 
-## Integrating teammates' work
+## Final submission handoff
 
-This branch includes authentication and the personal feature end to end. Review
-any overlapping authentication or habit work before merging; keep one shared
-implementation of each route and session middleware.
+Shruti’s local work is ready for integration. It covers authentication and
+personal habits documentation, tests and screenshots, live Home data, and the
+member-only progress portion of US09. It builds on Brandon’s existing group
+discovery and membership work.
 
-`client/src/App.jsx` is the auth entry point. `AuthForm.jsx` contains the real
-forms; `PersonalDashboard.jsx` exports the personal feature. Teammates can adapt
-their mock React pages while preserving API requests and real session handling.
-Bootstrap is imported in `main.jsx`, and custom styles are scoped to `.personal-app`.
+| Owner | Remaining final work |
+| --- | --- |
+| Brandon | Finish US09 by adding member-only encouragement messages to the group view and testing the read/post permissions. |
+| Dhruvan | Finish US10–US12 by adding event creation, upcoming events, persistent RSVPs, and organizer attendance, editing, and cancellation. Lead the Render deployment for US13 and verify the public URL. |
+| Everyone | Integrate the final changes, rerun Jest and the production build, test encouragement and RSVP with two accounts, update Jira, and rehearse the 5–8 minute hosted demo. Document the public URL here. |
 
-To integrate the social pages:
-
-1. Start from this branch so the existing database, session, and client setup stay
-   together. Bring in the group/event components from the teammate's branch.
-2. Extend the authenticated part of `App.jsx` with navigation to those components.
-   Keep `PersonalDashboard` as the habits/progress page. Pass its `onSignOut`
-   callback through so logout continues to destroy the server session.
-3. Reuse `createPersonalApi('/api')` from `client/src/api.js` for relative API
-   requests and same-origin cookies. Use `GET /api/me` for the logged-in student;
-   never use a browser-supplied user ID to authorize access.
-4. Add event Express routers in `server/app.js` after the existing session
-   middleware and before the `/api` 404 handler. The groups router
-   (`server/groupRoutes.js`) is already mounted at `/api/groups`, before the
-   personal router. Read `req.session.userId` and
-   check group membership/ownership in every protected operation.
-5. Keep the shared schema in `server/schema.sql`. Run `npm run db:init` on each
-   teammate's machine; their database/session secret should remain local.
-6. Run both test suites and the client build. Test registration, login, habits,
-   group navigation, refresh, and logout together using two separate accounts.
-
-The existing registration and login forms can be restyled or replaced with the
-teammate's React pages while retaining the API contracts below. Do not reintroduce
-static form submissions or duplicate login/session logic.
-
-`server/app.js` exports `createApp(db, options)`. It configures JSON parsing,
-sessions, `/api/auth`, the personal router, and static frontend assets. Future
-social routers should use the same session middleware and `req.session.userId`.
-Put them before the API 404 handler. `createPersonalRouter(db)` remains independently
-mountable. An optional `authRouter` or `sessionMiddleware` can replace the default
-implementation when combining existing teammate work; do not mount two session
-middlewares or two auth routers.
+The **Progress** button on each joined group opens the existing seven-day
+aggregate. Reuse `client/src/components/GroupProgress.jsx` when adding
+encouragement to the group view. Add the event router after session setup and
+before the API 404 handler. The event and RSVP tables are already in
+`server/schema.sql`. Use `createPersonalApi('/api')` for client requests and
+the session user for authorization.
 
 ## API contract
 
@@ -117,6 +83,7 @@ Errors use `{ "error": "message" }`.
 | GET | `/api/groups/courses` | Course names, one per course ignoring case |
 | POST | `/api/groups` | `{name,course,description,meeting_info}`, returns the group, 201; creator joins |
 | GET | `/api/groups/:id` | One group; includes `members` only for members |
+| GET | `/api/groups/:id/progress` | Members only; seven-day aggregate `{asOf,from,expected,completions,percentage}`, 200; nonmember gets 403 |
 | PUT | `/api/groups/:id` | Same fields as create, creator only, 200 |
 | DELETE | `/api/groups/:id` | Creator only; removes members, messages and events, 204 |
 | POST | `/api/groups/:id/members` | Join as the signed-in user, 201; already a member returns 409 |
@@ -151,6 +118,12 @@ The creator is added as the first member and cannot leave; they delete the group
 instead. Edits and deletes from anyone else return 403. Unknown or malformed
 group ids return 404. Membership is always taken from the session, never from
 the request body.
+
+Group progress uses the viewer's calendar date (the browser sends `X-Time-Zone`,
+with UTC as the default). It totals completed and scheduled check-ins across
+current members' habits for the seven calendar days ending today. The response
+contains only group totals and reporting dates. Joining includes the member's
+check-ins in that reporting window, and leaving removes them and revokes access.
 
 SQL lives in `server/lib/groups.js` (`listGroups`, `getGroup`, `listMembers`,
 `listCourses`, `createGroup`, `updateGroup`, `deleteGroup`, `joinGroup`,
@@ -193,23 +166,48 @@ satisfies US06.
 
 ## Verification
 
+Run from the repository root.
+
 ```sh
-cd server
-npm test
-cd ../client
-npm test
-npm run build
+npm test --prefix server -- --coverage
+npm test --prefix client -- --coverage --collectCoverageFrom='src/**/*.{js,jsx}'
+npm run build --prefix client
 ```
 
-79 tests: 49 backend and 30 frontend. Tests use isolated in-memory databases and
-synthetic form inputs, never the real local database. They cover auth cookies,
-password hashing, invalid login, duplicate email, logout/cookie replay, persisted
-sessions/expiry, real two-account data isolation, date math, habit CRUD, undo,
-validation, reporting filters, group access rules, search and filters,
-join/leave, and frontend error handling.
+77 tests passed, with 50 backend and 27 frontend. Jest reported 95.63% backend
+line coverage for loaded modules and 91.73% frontend line coverage across
+`client/src`. Both measurements exceed the plan's 30% target for this prototype.
 
-Manual check: register, add a habit, complete it, inspect progress/history,
-refresh, sign out, sign in again, then register a second account and verify it
-starts empty. For groups, create one with the first account, then with the
-second account search for it, join, leave, and confirm that Delete is shown
-only to the creator.
+### Local demo checklist
+
+1. Register an account, sign out, try an invalid password, then sign in and
+   refresh. The valid session should survive the refresh.
+2. Add a daily habit starting today. Check it off, open **Progress** and
+   **History**, and confirm one scheduled completion. Visit **Home** to confirm
+   the saved habit and check-in show there.
+3. Create a study group. Open **Progress** on its card and verify the group shows
+   one of one scheduled check-ins. Undo the habit check-in and reopen the group
+   panel to verify it shows zero of one.
+4. In a second browser profile, register a second account. Its habit list should
+   be empty. Browse the group and confirm the Progress button is absent. Join
+   the group, open Progress, then leave and verify that access closes again.
+5. Once teammate features land, run the same two-account flow through
+   encouragement, event creation, RSVP updates, and organizer attendance on
+   the Render deployment.
+
+Chrome smoke testing with an isolated database and two newly registered
+accounts verified sign-in, sign-out, refresh, a saved habit completion on Home,
+group creation, joining and leaving, and the 403 response before joining and
+after leaving.
+
+### Screenshots
+
+Captured from the running prototype with synthetic accounts and habits.
+
+- [Sign in](docs/screenshots/sign-in.png)
+- [Home with saved habits and memberships](docs/screenshots/home.png)
+- [Home on mobile](docs/screenshots/home-mobile.png)
+- [Habit check-ins](docs/screenshots/habits.png)
+- [Personal progress](docs/screenshots/personal-progress.png)
+- [Member-only group progress](docs/screenshots/group-progress.png)
+- [Member-only group progress on mobile](docs/screenshots/group-progress-mobile.png)

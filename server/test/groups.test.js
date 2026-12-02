@@ -189,3 +189,30 @@ test('search text over the limit is rejected instead of ignored', async () => {
   expect((await request(app).get('/api/groups?course=' + 'C'.repeat(41))).status).toBe(400);
   expect((await request(app).get('/api/groups?q=' + 'z'.repeat(100))).body).toEqual([]);
 });
+
+test('group progress reflects live completions and exposes aggregate data only to current members', async () => {
+  const owner = request(appFor(1));
+  const member = request(appFor(2));
+  const outsider = request(appFor(3));
+  const url = '/api/groups/1/progress';
+  await request(appFor(null)).get(url).expect(401);
+  await outsider.get(url).expect(403);
+  await member.get('/api/groups/999/progress').expect(404);
+
+  const empty = await member.get(url).expect(200);
+  expect(empty.body).toEqual({
+    asOf: expect.any(String), from: expect.any(String), expected: 0, completions: 0, percentage: 0
+  });
+  const asOf = empty.body.asOf;
+  const fields = { title: 'Private habit', goal: 'Private goal', start_date: asOf, frequency: 'daily' };
+  const habit = await owner.post('/api/habits').send(fields).expect(201);
+  const otherHabit = await outsider.post('/api/habits').send(fields).expect(201);
+  await outsider.post(`/api/habits/${otherHabit.body.id}/completions`).send({ completed_date: asOf }).expect(201);
+  expect((await member.get(url).expect(200)).body).toEqual({ ...empty.body, expected: 1 });
+  await owner.post(`/api/habits/${habit.body.id}/completions`).send({ completed_date: asOf }).expect(201);
+  expect((await member.get(url).expect(200)).body).toEqual({
+    ...empty.body, expected: 1, completions: 1, percentage: 100
+  });
+  await member.delete('/api/groups/1/members/me').expect(204);
+  await member.get(url).expect(403);
+});

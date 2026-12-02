@@ -13,7 +13,7 @@ test('restores an existing session on the homepage and sign-out returns to the l
  global.fetch=jest.fn(async(url,options={})=>{
   if(url.endsWith('/auth/logout')) return response(204,null);
   if(url.endsWith('/me')) return response(200,account);
-  return response(200,progress);
+  return response(200,url.includes('/groups') ? [] : progress);
  });
  render(<App/>);
  expect(await screen.findByRole('heading',{name:'Welcome back, Student'})).toBeInTheDocument();
@@ -27,7 +27,7 @@ test('sign-in reaches the actual personal dashboard with session-based requests'
  global.fetch=jest.fn(async(url,options={})=>{
   if(url.endsWith('/auth/login')) { authenticated=true; return response(200,{user:account}); }
   if(url.endsWith('/me')) return authenticated ? response(200,account) : response(401,{error:'Please sign in.'});
-  return response(200,progress);
+  return response(200,url.includes('/groups') ? [] : progress);
  });
  render(<App/>);
  await screen.findByRole('heading',{name:'Sign in'});

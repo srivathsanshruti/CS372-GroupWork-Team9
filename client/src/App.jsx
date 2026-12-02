@@ -28,6 +28,7 @@ export default function App() {
     finally { setChecking(false); }
   }, [api]);
   useEffect(() => { checkSession(); }, [checkSession]);
+  const onSignedOut = useCallback(() => setUser(null), []);
   async function logout() {
     setError('');
     try { await api('/auth/logout', { method:'POST' }); setUser(null); }
@@ -37,6 +38,6 @@ export default function App() {
   if (error) return <div className="personal-app"><main className="page-width py-5"><div className="feedback failure" role="alert">{error}</div><button className="btn btn-primary" onClick={checkSession}>Try again</button></main></div>;
   if (!user) return <AuthForm api={api} onAuthenticated={setUser}/>;
   if (route === 'dashboard') return <PersonalDashboard key={user.id} onSignIn={() => setUser(null)} onSignOut={logout}/>;
-  if (route === 'groups') return <GroupsPage key={user.id} user={user} onSignOut={logout} onSignedOut={() => setUser(null)}/>;
-  return <Home key={user.id} user={user} onSignOut={logout}/>;
+  if (route === 'groups') return <GroupsPage key={user.id} user={user} onSignOut={logout} onSignedOut={onSignedOut}/>;
+  return <Home key={user.id} user={user} api={api} onSignedOut={onSignedOut} onSignOut={logout}/>;
 }

@@ -144,3 +144,18 @@ test('the selected course stays visible after its last group is deleted', async 
   expect(await screen.findByText('Chem Lab was deleted.')).toBeInTheDocument();
   expect(screen.getByLabelText('Course')).toHaveValue('CHEM 1');
 });
+
+test('opens the live progress panel only for members and clears it after leaving', async () => {
+  const actor = userEvent.setup();
+  const defaultFetch = global.fetch;
+  global.fetch = jest.fn((url, options) => url === '/api/groups/2/progress'
+    ? Promise.resolve(response(200, { expected: 4, completions: 3, percentage: 75 }))
+    : defaultFetch(url, options));
+  render(<GroupsPage user={user} />);
+  await actor.click(await screen.findByRole('button', { name: 'Progress for Morning Runners' }));
+  expect(await screen.findByText('75% complete')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Progress for Algorithms Crew' })).not.toBeInTheDocument();
+  await actor.click(screen.getByRole('button', { name: 'Leave Morning Runners' }));
+  await screen.findByText('You left Morning Runners.');
+  expect(screen.queryByText('75% complete')).not.toBeInTheDocument();
+});

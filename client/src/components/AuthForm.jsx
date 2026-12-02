@@ -21,8 +21,10 @@ export default function AuthForm({ api, onAuthenticated }) {
     finally { setBusy(false); }
   }
   return <div className="personal-app">
-    <header className="app-header"><div className="page-width header-inner"><a href="/" className="wordmark">Group Work<span className="wordmark-dot">.</span></a></div></header>
+    <header className="app-header"><div className="page-width header-inner"><a href="/" className="wordmark"><img className="wordmark-icon" src="/group-work.svg" alt="" width="29" height="29" /><span>Group Work<span className="wordmark-dot">.</span></span></a></div></header>
     <main className="auth-page">
+      <div className="auth-brand" aria-hidden="true"><img src="/group-work.svg" alt="" width="132" height="132" /></div>
+      <div className="auth-content">
       <h1>{registering ? 'Create an account' : 'Sign in'}</h1>
       <p className="muted">{registering ? 'Use your email to get started.' : 'Continue to your habits and progress.'}</p>
       {error && <div className="feedback failure" role="alert">{error}</div>}
@@ -36,6 +38,7 @@ export default function AuthForm({ api, onAuthenticated }) {
         </fieldset>
       </form>
       <p className="auth-switch">{registering ? 'Already have an account?' : 'New to Group Work?'} <button className="text-button" disabled={busy} onClick={() => { setMode(registering ? 'login' : 'register'); setError(''); setValues({ name:'',email:values.email,password:'',confirm:'' }); }}>{registering ? 'Sign in' : 'Create an account'}</button></p>
+      </div>
     </main>
   </div>;
 }
