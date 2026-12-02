@@ -7,7 +7,8 @@ npm ci
 npm run db:init
 ```
 
-This creates `database/groupwork.db` with eight product tables and an auth_sessions table. Each teammate uses their
+This creates `database/groupwork.db` with eight product tables and an auth_sessions table.
+Set `DATABASE_PATH` to keep the file elsewhere, such as a hosted persistent disk. Each teammate uses their
 own local database; database files and dependencies are ignored by Git.
 Initialization can be repeated without deleting data. It creates missing tables
 and indexes, but does not migrate existing table definitions.
@@ -28,6 +29,6 @@ status defaults to `active`. RSVP status is restricted to `attending` or
 `not_attending`. User deletion is restricted while referenced. Deleting a habit,
 study group, or event cascades to its dependent records.
 
-The app mounts personal routes and group routes in `app.js`. Run `npm start` here
+The app mounts the auth, account, group, event and personal routes in `app.js`. Run `npm start` here
 after building the frontend. See the root README for the full setup, API, tests,
 and demo checklist.

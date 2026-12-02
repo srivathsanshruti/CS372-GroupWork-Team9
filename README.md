@@ -5,7 +5,9 @@ Uses React, Bootstrap, Express, SQLite, bcrypt, express-session, and Jest.
 
 ## Run locally
 
-Use Node.js 22.12+ (tested on Node 24).
+Use Node.js 22.12+ (tested on Node 24). `server/package.json` lists bcrypt and
+sqlite3 under `allowScripts`, so npm 12 runs their native build steps during
+`npm ci`; older npm versions ignore the field.
 
 ```sh
 cd server
@@ -24,7 +26,9 @@ no seeded users, sample credentials, or demo login endpoints. Your data is saved
 in `server/database/groupwork.db`. Initialization preserves existing records.
 
 For frontend development, run `npm run dev` inside `client` in another terminal.
-Vite proxies `/api` to the backend. Stop either server with Ctrl+C.
+Vite proxies `/api` to the backend and keeps the browser's Host header, so the
+same-origin check accepts writes. Open http://127.0.0.1:5173 for that setup.
+Stop either server with Ctrl+C.
 
 ## Implemented
 
@@ -40,6 +44,14 @@ Vite proxies `/api` to the backend. Stop either server with Ctrl+C.
   delete, with creator-only edit and delete APIs and member-only member lists.
 - Home loads saved habits and current group memberships.
 - Group members can open a seven-day progress summary based on actual habit completions.
+- Group pages (`#/groups/:id`) with details, members and upcoming events.
+- Group events: members create events and RSVP Going or Can't go, on the group
+  page or from Home, which lists upcoming events across the user's groups. The
+  organizer or group creator can edit or cancel an event and see who responded.
+- Account page (`#/account`, the name in the header): change display name or
+  password, and sign out other sessions. Changing the password requires the
+  current one and signs out every other session. Failed sign-ins are also
+  limited per account.
 
 ## Final submission handoff
 
@@ -51,15 +63,16 @@ discovery and membership work.
 | Owner | Remaining final work |
 | --- | --- |
 | Brandon | Finish US09 by adding member-only encouragement messages to the group view and testing the read/post permissions. |
-| Dhruvan | Finish US10–US12 by adding event creation, upcoming events, persistent RSVPs, and organizer attendance, editing, and cancellation. Lead the Render deployment for US13 and verify the public URL. |
+| Dhruvan | Events (US10 to US12) are done: event creation, upcoming events on Home and each group page, persistent RSVPs, and organizer editing, cancellation and response lists. Also added account settings. Remaining: lead the Render deployment for US13 (see Deploying to Render) and verify the public URL. |
 | Everyone | Integrate the final changes, rerun Jest and the production build, test encouragement and RSVP with two accounts, update Jira, and rehearse the 5–8 minute hosted demo. Document the public URL here. |
 
 The **Progress** button on each joined group opens the existing seven-day
 aggregate. Reuse `client/src/components/GroupProgress.jsx` when adding
-encouragement to the group view. Add the event router after session setup and
-before the API 404 handler. The event and RSVP tables are already in
-`server/schema.sql`. Use `createPersonalApi('/api')` for client requests and
-the session user for authorization.
+encouragement to the group view. The group page (`client/src/GroupDetail.jsx`)
+shows members and events to members only, and is another place for it. Events
+use the existing `events` and `rsvps` tables. Use `createPersonalApi('/api')`
+for client requests and `requireUser` from `server/lib/auth.js` for
+authorization.
 
 ## API contract
 
@@ -72,6 +85,9 @@ Errors use `{ "error": "message" }`.
 | POST | `/api/auth/login` | `{email,password}` → `{user:{id,name,email}}`, 200 |
 | POST | `/api/auth/logout` | No body; destroys session, 204 |
 | GET | `/api/me` | Current `{id,name,email}`, or 401 |
+| PUT | `/api/account` | `{name}`, returns `{user}`, 200 |
+| PUT | `/api/account/password` | `{current_password,new_password}`, returns `{user,signed_out}`, 200; wrong current password 403 |
+| POST | `/api/account/sign-out-others` | Ends your other sessions, returns `{signed_out}` |
 | GET | `/api/habits` | Current user's habits |
 | POST | `/api/habits` | `{title,goal,frequency,start_date}` → created habit, 201 |
 | PUT | `/api/habits/:id` | Same habit fields → updated habit, 200 |
@@ -87,9 +103,25 @@ Errors use `{ "error": "message" }`.
 | PUT | `/api/groups/:id` | Same fields as create, creator only, 200 |
 | DELETE | `/api/groups/:id` | Creator only; removes members, messages and events, 204 |
 | POST | `/api/groups/:id/members` | Join as the signed-in user, 201; already a member returns 409 |
-| DELETE | `/api/groups/:id/members/me` | Leave, 204; the creator gets 409 |
+| DELETE | `/api/groups/:id/members/me` | Leave, 204; the creator gets 409. Also removes your RSVPs to the group's events |
+| GET | `/api/groups/:id/events` | Members only; upcoming events, soonest first, at most 100 |
+| POST | `/api/groups/:id/events` | Members only; `{title,event_date,event_time,location,description}`, returns the event, 201 |
+| GET | `/api/events` | Upcoming events across your groups, soonest first, at most 10 |
+| PUT | `/api/events/:id` | Organizer or group creator; same fields as create, returns the event, 200; past event 409 |
+| DELETE | `/api/events/:id` | Organizer or group creator; cancels the event and removes its RSVPs, 204 |
+| GET | `/api/events/:id/rsvps` | Organizer or group creator; `[{id,name,status}]`, going first |
+| PUT | `/api/events/:id/rsvp` | Members only; `{status}` is `attending` or `not_attending`, returns the event, 200; past event 409 |
+| DELETE | `/api/events/:id/rsvp` | Clears your RSVP, 204; none returns 404 |
 
-Only registration/login/logout are public. All personal endpoints verify a
+Only registration/login/logout are public. A password change starts a new
+session ID for the current browser and deletes every other stored session for
+that user; `sign-out-others` does the same without changing the password.
+The new hash is saved after the session steps, so if the change fails the old
+password still works. Refreshing a session only updates a row that still
+exists, so a request that finishes after sign-out cannot bring a session back.
+Each session also records a fingerprint of the password hash it signed in
+with, so a sign-in that was still finishing during a password change is
+rejected on its next request. All personal endpoints verify a
 numeric `req.session.userId` and an existing user. A nonexistent or another user's
 habit returns 404 on writes. Frontend requests use same-origin cookies; no user ID
 or token is stored in localStorage. Logout/expiry removes access to private data.
@@ -98,7 +130,11 @@ Names are 1–100 trimmed characters; emails up to 254 characters are trimmed an
 lowercased. Registration passwords are at least eight characters, at most 72
 UTF-8 bytes (bcrypt's limit); password whitespace is not trimmed. The UI also
 requires matching confirmation. Failed registration/login attempts are limited
-to 20 per IP per 15 minutes; restart resets this single-process limiter.
+to 20 per IP per 15 minutes. Failed logins are also limited to 10 per email
+address per 15 minutes, so guesses spread across many IPs still slow down; the
+tradeoff is that someone who knows an address can block its sign-in for 15
+minutes. Wrong current passwords on the account page are limited to 10 per
+account per 15 minutes. Restart resets these single-process limiters.
 
 ## Group behavior
 
@@ -129,6 +165,25 @@ SQL lives in `server/lib/groups.js` (`listGroups`, `getGroup`, `listMembers`,
 `listCourses`, `createGroup`, `updateGroup`, `deleteGroup`, `joinGroup`,
 `leaveGroup`) so other routers, such as events or the homepage, can reuse it.
 
+## Events and RSVPs
+
+Every event response has `id, group_id, group_name, organizer_id,
+organizer_name, title, event_date, event_time, location, description,
+going_count, my_rsvp, can_manage, is_member`. `going_count` counts only
+`attending` RSVPs from current members. `my_rsvp` is the viewer's status or
+null. `can_manage` is true for the organizer and the group creator, who can
+edit and cancel the event and list who responded. Only current members can see,
+create or RSVP to a group's events, and leaving a group removes your RSVPs.
+
+Titles are 1 to 120 characters, dates are `YYYY-MM-DD` from today on, and times
+are 24-hour `HH:MM`. Location (up to 200) and description (up to 1000) are
+optional; blank values are stored as null. "Today" is the viewer's date from
+the `X-Time-Zone` header (UTC without it). Upcoming lists include events dated
+today, even if their time has passed. Events before today cannot be edited or
+RSVPed (409). The schema allows only `attending` and `not_attending`, so the UI
+offers Going and Can't go. The schema has no cancelled state, so cancelling
+deletes the event and its RSVPs after a confirmation.
+
 ## Session storage and local secrets
 
 `auth_sessions` is an additional infrastructure table; the original eight product
@@ -141,13 +196,29 @@ commit/share that file or either database. Set a stable SESSION_SECRET of at lea
 32 bytes for production; production startup fails if it is missing or too short.
 Sessions expire after 24 hours of inactivity.
 
-Deployment still needs the team's Render setup: a persistent SQLite disk path,
-a stable secret, HTTPS, appropriate proxy configuration (`TRUST_PROXY=1` only
-behind the expected single trusted proxy), and `HOST=0.0.0.0`. Production cookies
-are Secure. Keep database and session storage on the same persistent volume.
 Multiple replicas require a shared limiter/store design; the local implementation
 is intended for a single Node process. Password resets/email verification are
 outside the planned registration/login stories.
+
+## Deploying to Render
+
+Not deployed yet. One Node web service serves both the API and the built
+frontend. Create it from this repository with:
+
+- Build command: `cd client && npm ci --include=dev && npm run build && cd ../server && npm ci`
+  (`--include=dev` keeps Vite installed when `NODE_ENV=production`).
+- Start command: `cd server && npm run db:init && npm start`. `db:init` only
+  creates missing tables, so it is safe on every start.
+- Environment: `NODE_ENV=production`, `SESSION_SECRET` (at least 32 random
+  bytes), `HOST=0.0.0.0`, `TRUST_PROXY=1`, and
+  `DATABASE_PATH=/var/data/groupwork.db`. Render sets `PORT`.
+- A persistent disk mounted at `/var/data`. Sessions live in the same database
+  file. Without a disk, every deploy or restart wipes all accounts and data.
+  Check Render's current plans: disks have not been available on the free tier.
+
+Production cookies are Secure, and `TRUST_PROXY=1` lets Express see Render's
+HTTPS. Run a single instance; the rate limiters are in memory.
+
 
 ## Habit and progress behavior
 
@@ -174,8 +245,8 @@ npm test --prefix client -- --coverage --collectCoverageFrom='src/**/*.{js,jsx}'
 npm run build --prefix client
 ```
 
-77 tests passed, with 50 backend and 27 frontend. Jest reported 95.63% backend
-line coverage for loaded modules and 91.73% frontend line coverage across
+123 tests passed, with 78 backend and 45 frontend. Jest reported 97.41% backend
+line coverage for loaded modules and 91.14% frontend line coverage across
 `client/src`. Both measurements exceed the plan's 30% target for this prototype.
 
 ### Local demo checklist
@@ -191,14 +262,22 @@ line coverage for loaded modules and 91.73% frontend line coverage across
 4. In a second browser profile, register a second account. Its habit list should
    be empty. Browse the group and confirm the Progress button is absent. Join
    the group, open Progress, then leave and verify that access closes again.
-5. Once teammate features land, run the same two-account flow through
-   encouragement, event creation, RSVP updates, and organizer attendance on
-   the Render deployment.
+5. As the first account, open the group's page and create an event for today.
+   As the second account, join the group and choose **Going** on Home. As the
+   first account, open **Who responded**, edit the event's time, then cancel it
+   and confirm it disappears from both accounts' Home pages.
+6. Sign the first account in from a third browser profile too. On **Account**
+   in the first profile, change its password; the third profile is signed out
+   on its next request and the first stays signed in.
+7. Once encouragement lands, run the same two-account flow through it and
+   repeat the checklist on the Render deployment.
 
 Chrome smoke testing with an isolated database and two newly registered
 accounts verified sign-in, sign-out, refresh, a saved habit completion on Home,
 group creation, joining and leaving, and the 403 response before joining and
-after leaving.
+after leaving. A scripted two-account run against the real server and session
+store covered events, RSVPs, organizer edits, response lists and cancelling,
+leaving a group, and a password change signing out the other session.
 
 ### Screenshots
 
