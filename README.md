@@ -40,17 +40,18 @@ Vite proxies `/api` to the backend. Stop either server with Ctrl+C.
   delete, with creator-only edit and delete APIs and member-only member lists.
 - Home loads saved habits and current group memberships.
 - Group members can open a seven-day progress summary based on actual habit completions.
+- Current group members can read and post encouragement messages; access ends when they leave.
 
 ## Final submission handoff
 
-Shruti’s local work is ready for integration. It covers authentication and
-personal habits documentation, tests and screenshots, live Home data, and the
-member-only progress portion of US09. It builds on Brandon’s existing group
-discovery and membership work.
+Shruti’s local work covers authentication and personal habits documentation,
+tests and screenshots, live Home data, and the member-only progress portion of
+US09. Brandon’s US09 encouragement-message work is implemented with member-only
+read/post access and tests.
 
 | Owner | Remaining final work |
 | --- | --- |
-| Brandon | Finish US09 by adding member-only encouragement messages to the group view and testing the read/post permissions. |
+| Brandon | US09 group progress and member-only encouragement messages are implemented. |
 | Dhruvan | Finish US10–US12 by adding event creation, upcoming events, persistent RSVPs, and organizer attendance, editing, and cancellation. Lead the Render deployment for US13 and verify the public URL. |
 | Everyone | Integrate the final changes, rerun Jest and the production build, test encouragement and RSVP with two accounts, update Jira, and rehearse the 5–8 minute hosted demo. Document the public URL here. |
 
@@ -84,6 +85,8 @@ Errors use `{ "error": "message" }`.
 | POST | `/api/groups` | `{name,course,description,meeting_info}`, returns the group, 201; creator joins |
 | GET | `/api/groups/:id` | One group; includes `members` only for members |
 | GET | `/api/groups/:id/progress` | Members only; seven-day aggregate `{asOf,from,expected,completions,percentage}`, 200; nonmember gets 403 |
+| GET | `/api/groups/:id/encouragements` | Current members only; latest 50 messages with author names, 200; nonmember gets 403 |
+| POST | `/api/groups/:id/encouragements` | `{message}` (1–500 trimmed characters); current member posts as the signed-in user, returns message, 201; nonmember gets 403 |
 | PUT | `/api/groups/:id` | Same fields as create, creator only, 200 |
 | DELETE | `/api/groups/:id` | Creator only; removes members, messages and events, 204 |
 | POST | `/api/groups/:id/members` | Join as the signed-in user, 201; already a member returns 409 |
@@ -124,6 +127,11 @@ with UTC as the default). It totals completed and scheduled check-ins across
 current members' habits for the seven calendar days ending today. The response
 contains only group totals and reporting dates. Joining includes the member's
 check-ins in that reporting window, and leaving removes them and revokes access.
+
+Encouragement messages are visible only to current group members. Posting uses
+the signed-in session identity, trims the message, and accepts up to 500
+characters. The latest 50 messages are returned newest first; leaving revokes
+read and post access.
 
 SQL lives in `server/lib/groups.js` (`listGroups`, `getGroup`, `listMembers`,
 `listCourses`, `createGroup`, `updateGroup`, `deleteGroup`, `joinGroup`,
@@ -174,8 +182,8 @@ npm test --prefix client -- --coverage --collectCoverageFrom='src/**/*.{js,jsx}'
 npm run build --prefix client
 ```
 
-77 tests passed, with 50 backend and 27 frontend. Jest reported 95.63% backend
-line coverage for loaded modules and 91.73% frontend line coverage across
+79 tests passed, with 51 backend and 28 frontend. Jest reported 95.09% backend
+line coverage for loaded modules and 90.77% frontend line coverage across
 `client/src`. Both measurements exceed the plan's 30% target for this prototype.
 
 ### Local demo checklist
@@ -190,7 +198,8 @@ line coverage for loaded modules and 91.73% frontend line coverage across
    panel to verify it shows zero of one.
 4. In a second browser profile, register a second account. Its habit list should
    be empty. Browse the group and confirm the Progress button is absent. Join
-   the group, open Progress, then leave and verify that access closes again.
+   the group, open Progress and Encouragement, post a message, then leave and
+   verify that encouragement access closes again.
 5. Once teammate features land, run the same two-account flow through
    encouragement, event creation, RSVP updates, and organizer attendance on
    the Render deployment.

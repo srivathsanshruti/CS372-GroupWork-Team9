@@ -5,6 +5,7 @@ const { getGroupProgress } = require('./lib/groupProgress');
 const { currentDate, dayNumber } = require('./lib/progress');
 
 const LIMITS = { name: 100, course: 40, description: 1000, meeting_info: 200 };
+const MAX_ENCOURAGEMENT_LENGTH = 500;
 const invalidGroup = 'Enter a group name (up to 100 characters). Course (up to 40), description (up to 1000) and meeting info (up to 200) are optional.';
 
 // Returns trimmed fields, or null when any field is missing, the wrong type or too long.
@@ -20,6 +21,12 @@ function readGroupFields(body) {
     fields[key] = trimmed || null;
   }
   return fields.name ? fields : null;
+}
+
+function readEncouragement(body) {
+  if (typeof body.message !== 'string') return null;
+  const message = body.message.trim();
+  return message && message.length <= MAX_ENCOURAGEMENT_LENGTH ? message : null;
 }
 
 // Route ids must be positive integers; anything else is treated as not found.
@@ -88,6 +95,36 @@ function createGroupRouter(db) {
     const group = await groups.getGroup(db, req.currentUser.id, req.groupId);
     if (!group) return res.status(404).json({ error: 'Group not found.' });
     res.status(403).json({ error: 'Join this group to view its progress.' });
+  });
+
+  router.get('/:id/encouragements', async (req, res) => {
+    const group = await groups.getGroup(db, req.currentUser.id, req.groupId);
+    if (!group) return res.status(404).json({ error: 'Group not found.' });
+    if (!group.is_member) return res.status(403).json({ error: 'Join this group to read encouragement messages.' });
+    const messages = await query(db, 'all', `SELECT e.id, e.user_id, u.name AS author_name, e.message, e.created_at
+      FROM encouragement_messages e JOIN users u ON u.id = e.user_id
+      WHERE e.group_id = ? ORDER BY e.created_at DESC, e.id DESC LIMIT 50`, [group.id]);
+    res.json(messages);
+  });
+
+  router.post('/:id/encouragements', async (req, res) => {
+    const group = await groups.getGroup(db, req.currentUser.id, req.groupId);
+    if (!group) return res.status(404).json({ error: 'Group not found.' });
+    if (!group.is_member) return res.status(403).json({ error: 'Join this group to post encouragement messages.' });
+    const message = readEncouragement(req.body || {});
+    if (!message) return res.status(400).json({ error: 'Enter an encouragement message (up to 500 characters).' });
+    const inserted = await query(db, 'run', `INSERT INTO encouragement_messages(group_id, user_id, message)
+      SELECT ?, ?, ? WHERE EXISTS (
+        SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?
+      )`, [req.groupId, req.currentUser.id, message, req.groupId, req.currentUser.id]);
+    if (!inserted.changes) {
+      const group = await groups.getGroup(db, req.currentUser.id, req.groupId);
+      if (!group) return res.status(404).json({ error: 'Group not found.' });
+      return res.status(403).json({ error: 'Join this group to post encouragement messages.' });
+    }
+    const created = await query(db, 'get', `SELECT e.id, e.user_id, u.name AS author_name, e.message, e.created_at
+      FROM encouragement_messages e JOIN users u ON u.id = e.user_id WHERE e.id = ?`, [inserted.id]);
+    res.status(201).json(created);
   });
 
   router.put('/:id', async (req, res) => {

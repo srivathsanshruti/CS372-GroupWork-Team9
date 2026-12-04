@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPersonalApi } from './api';
 import SiteHeader from './components/SiteHeader';
 import GroupProgress from './components/GroupProgress';
+import GroupEncouragements from './components/GroupEncouragements';
 import GroupForm from './components/GroupForm';
 import './style.css';
 
@@ -15,7 +16,7 @@ export default function GroupsPage({ user, apiBase = '/api', onSignOut, onSigned
   const [search, setSearch] = useState(''), [query, setQuery] = useState('');
   const [course, setCourse] = useState(''), [mine, setMine] = useState(false);
   const [creating, setCreating] = useState(false), [deleting, setDeleting] = useState(null);
-  const [progressGroupId, setProgressGroupId] = useState(null);
+  const [progressGroupId, setProgressGroupId] = useState(null), [encouragementGroupId, setEncouragementGroupId] = useState(null);
   const [loading, setLoading] = useState(true), [saving, setSaving] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const requestVersion = useRef(0);
@@ -70,6 +71,7 @@ export default function GroupsPage({ user, apiBase = '/api', onSignOut, onSigned
   const join = group => mutate(() => api(`/groups/${group.id}/members`, { method: 'POST' }), `You joined ${group.name}.`);
   const leave = group => mutate(() => api(`/groups/${group.id}/members/me`, { method: 'DELETE' }), `You left ${group.name}.`, () => {
     setProgressGroupId(current => current === group.id ? null : current);
+    setEncouragementGroupId(current => current === group.id ? null : current);
   });
   const remove = group => mutate(() => api(`/groups/${group.id}`, { method: 'DELETE' }), `${group.name} was deleted.`, () => setDeleting(null));
   const create = values => mutate(() => api('/groups', { method: 'POST', body: values }), 'Group created.', () => setCreating(false));
@@ -115,6 +117,8 @@ export default function GroupsPage({ user, apiBase = '/api', onSignOut, onSigned
               </p>
               {group.is_member && progressGroupId === group.id &&
                 <GroupProgress key={group.id} group={group} api={api} onSignedOut={onSignedOut} />}
+              {group.is_member && encouragementGroupId === group.id &&
+                <GroupEncouragements key={group.id} group={group} api={api} onSignedOut={onSignedOut} />}
               {!group.is_member && <p className="event-meta">Members share weekly habit completion totals.</p>}
             </div>
             <div className="group-actions">
@@ -122,6 +126,11 @@ export default function GroupsPage({ user, apiBase = '/api', onSignOut, onSigned
                 aria-expanded={progressGroupId === group.id} aria-label={`Progress for ${group.name}`}
                 onClick={() => setProgressGroupId(current => current === group.id ? null : group.id)}>
                 Progress
+              </button>}
+              {group.is_member && <button type="button" className="btn btn-sm btn-outline-secondary"
+                aria-expanded={encouragementGroupId === group.id} aria-label={`Encouragement for ${group.name}`}
+                onClick={() => setEncouragementGroupId(current => current === group.id ? null : group.id)}>
+                Encouragement
               </button>}
               {group.is_owner
                 ? <button className="text-button danger-text" disabled={saving} onClick={() => { setDeleting(group); setCreating(false); }} aria-label={`Delete ${group.name}`}>Delete</button>

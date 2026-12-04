@@ -5,10 +5,11 @@ import GroupsPage from '../src/GroupsPage';
 
 const user = { id: 1, name: 'Alex' };
 const group = (id, fields) => ({ id, name: 'Group ' + id, course: null, description: null, meeting_info: null, creator_id: 2, creator_name: 'Bob', member_count: 1, is_member: false, is_owner: false, ...fields });
-let records, list;
+let records, list, encouragements;
 const response = (status, body) => ({ status, ok: status < 400, json: async () => body });
 beforeEach(() => {
   records = [];
+  encouragements = [];
   list = [
     group(1, { name: 'Algorithms Crew', course: 'CS 372', description: 'Weekly problem sets', meeting_info: 'Library 204', member_count: 2 }),
     group(2, { name: 'Morning Runners', is_member: true, member_count: 3 }),
@@ -16,6 +17,15 @@ beforeEach(() => {
   ];
   global.fetch = jest.fn(async (url, options = {}) => {
     records.push({ url, method: options.method || 'GET', body: options.body && JSON.parse(options.body) });
+    if (url.endsWith('/encouragements')) {
+      if (options.method === 'POST') {
+        const body = JSON.parse(options.body);
+        const created = { id: encouragements.length + 1, user_id: 1, author_name: 'Alex', message: body.message, created_at: '2026-01-02 12:00:00' };
+        encouragements = [created, ...encouragements];
+        return response(201, created);
+      }
+      return response(200, encouragements);
+    }
     if (url === '/api/groups/courses') return response(200, ['CS 372']);
     if (options.method === 'POST' && url === '/api/groups') return response(201, group(9, { name: 'New' }));
     if (options.method === 'DELETE') return response(204, null);
@@ -36,6 +46,7 @@ test('lists groups with details and the right action for each', async () => {
   expect(within(algo).getByText('2 members')).toBeInTheDocument();
   expect(within(algo).getByText('Created by Bob')).toBeInTheDocument();
   expect(within(algo).getByRole('button', { name: 'Join Algorithms Crew' })).toBeInTheDocument();
+  expect(within(algo).queryByRole('button', { name: 'Encouragement for Algorithms Crew' })).not.toBeInTheDocument();
   expect(within(groupItem('Morning Runners')).getByRole('button', { name: 'Leave Morning Runners' })).toBeInTheDocument();
   const own = groupItem('Chem Lab');
   expect(within(own).getByText('1 member')).toBeInTheDocument();
@@ -158,4 +169,22 @@ test('opens the live progress panel only for members and clears it after leaving
   await actor.click(screen.getByRole('button', { name: 'Leave Morning Runners' }));
   await screen.findByText('You left Morning Runners.');
   expect(screen.queryByText('75% complete')).not.toBeInTheDocument();
+});
+
+test('members can read and post encouragement messages', async () => {
+  const actor = userEvent.setup();
+  render(<GroupsPage user={user} />);
+  await actor.click(await screen.findByRole('button', { name: 'Encouragement for Morning Runners' }));
+  const panel = await screen.findByRole('region', { name: 'Morning Runners encouragement messages' });
+  expect(within(panel).getByText('No messages yet. Send the group some encouragement!')).toBeInTheDocument();
+  expect(records).toContainEqual(expect.objectContaining({
+    url: '/api/groups/2/encouragements', method: 'GET'
+  }));
+  await actor.type(within(panel).getByLabelText('Write an encouragement message'), 'You can do this!');
+  await actor.click(within(panel).getByRole('button', { name: 'Post message' }));
+  expect(await within(panel).findByText('You can do this!')).toBeInTheDocument();
+  expect(within(panel).getByText(/Alex ·/)).toBeInTheDocument();
+  expect(records).toContainEqual(expect.objectContaining({
+    url: '/api/groups/2/encouragements', method: 'POST', body: { message: 'You can do this!' }
+  }));
 });
