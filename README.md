@@ -21,14 +21,37 @@ npm start
 ```
 
 Open **http://127.0.0.1:3001**. Choose **Create an account**, register with your
-name/email/password, and use the dashboard. Registration signs you in. There are
-no seeded users, sample credentials, or demo login endpoints. Your data is saved
-in `server/database/groupwork.db`. Initialization preserves existing records.
+name/email/password, and use the dashboard. Registration signs you in. The standard server saves your data in
+`server/database/groupwork.db`. Initialization preserves existing records.
 
 For frontend development, run `npm run dev` inside `client` in another terminal.
 Vite proxies `/api` to the backend and keeps the browser's Host header, so the
 same-origin check accepts writes. Open http://127.0.0.1:5173 for that setup.
 Stop either server with Ctrl+C.
+
+## Seeded presentation rehearsal
+
+Build the client using the local setup above, then run
+`npm run demo --prefix server` and open **http://localhost:3002**. This opt-in
+server uses `server/database/demo.db`, a separate SQLite database with fictional
+accounts, active habits, completion history, study groups, encouragement, and
+upcoming events with responses. Sign in through the normal form.
+
+| Demo account | Email | Password |
+| --- | --- | --- |
+| Alex Rivera, study group creator | `alex@groupwork.example` | `CampusDemo2026!` |
+| Jordan Lee, study group member | `jordan@groupwork.example` | `CampusDemo2026!` |
+| Sam Patel, outside the study group | `sam@groupwork.example` | `CampusDemo2026!` |
+
+Use a second browser profile or private window for another account. For the
+live sequence, use Alex to add, edit, check off, and delete a temporary habit.
+Create a temporary group from **Groups**, open it to create and cancel an event,
+then delete the group from the list. Use **Web Dev Study Circle** to show real
+group progress, existing messages, and **Who responded** on the seeded event.
+
+The demo retains your changes between runs. To refresh the dates and restore
+the examples, stop the demo server, move `server/database/demo.db` aside, and
+run the demo command again. Use these credentials only for local rehearsal.
 
 ## Implemented
 

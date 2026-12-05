@@ -26,7 +26,7 @@ export default function AuthForm({ api, onAuthenticated }) {
       <div className="auth-brand" aria-hidden="true"><img src="/group-work.svg" alt="" width="132" height="132" /></div>
       <div className="auth-content">
       <h1>{registering ? 'Create an account' : 'Sign in'}</h1>
-      <p className="muted">{registering ? 'Use your email to get started.' : 'Continue to your habits and progress.'}</p>
+      {registering && <p className="muted">Use your email to get started.</p>}
       {error && <div className="feedback failure" role="alert">{error}</div>}
       <form onSubmit={submit}>
         <fieldset disabled={busy}>
