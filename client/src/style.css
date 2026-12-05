@@ -210,6 +210,14 @@
 .personal-app .group-progress h4 { color: var(--accent-dark); font-size: 14px; margin-bottom: 6px; }
 .personal-app .group-progress p:last-child { margin-bottom: 0; }
 .personal-app .group-progress .progress { margin-top: 10px; }
+.personal-app .group-encouragement { background: var(--tint); border-inline-start: 3px solid #91afd4; border-radius: 6px; padding: 13px 15px; }
+.personal-app .group-encouragement h4 { color: var(--accent-dark); font-size: 14px; margin-bottom: 10px; }
+.personal-app .encouragement-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.personal-app .encouragement-list li { display: block; padding: 10px 0; border-top: 1px solid var(--line); }
+.personal-app .encouragement-list p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.personal-app .encouragement-list span, .personal-app .encouragement-empty { color: var(--muted); font-size: 12px; }
+.personal-app .encouragement-compose { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
+.personal-app .encouragement-compose span { color: var(--muted); font-size: 12px; }
 .personal-app .group-body { flex: 1; min-width: 0; }
 .personal-app .group-body h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 16px; margin: 0 0 6px; overflow-wrap: anywhere; }
 .personal-app .group-description { font-size: 14px; margin: 0 0 6px; overflow-wrap: anywhere; }

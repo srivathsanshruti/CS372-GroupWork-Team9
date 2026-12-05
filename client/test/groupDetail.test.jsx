@@ -17,6 +17,8 @@ beforeEach(() => {
     const method = options.method || 'GET';
     records.push({ url, method, body: options.body && JSON.parse(options.body) });
     if (url === '/api/groups/5' && method === 'GET') return response(200, group);
+    if (url === '/api/groups/5/progress') return response(200, { expected: 1, completions: 1, percentage: 100 });
+    if (url === '/api/groups/5/encouragements') return response(200, []);
     if (url === '/api/groups/5/events' && method === 'GET') return response(200, events);
     if (url === '/api/events/2/rsvps') return response(200, [{ id: 3, name: 'Cara', status: 'attending' }, { id: 4, name: 'Dev', status: 'not_attending' }]);
     if (url === '/api/groups/99') return response(404, { error: 'Group not found.' });
@@ -32,6 +34,8 @@ const load = async (id = '5') => {
 
 test('members see details, members and upcoming events', async () => {
   await load();
+  expect(await screen.findByText('100% complete')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Post message' })).toBeInTheDocument();
   expect(screen.getByText('Problem sets')).toBeInTheDocument();
   expect(screen.getByText('Tuesdays')).toBeInTheDocument();
   const members = screen.getByRole('region', { name: 'Members' });
@@ -50,7 +54,7 @@ test('non-members see a join prompt and no events request is made', async () => 
   const actor = userEvent.setup();
   await load();
   expect(screen.getByText(/Join this group to see its members and events/)).toBeInTheDocument();
-  expect(records.some(r => r.url.endsWith('/events'))).toBe(false);
+  expect(records.some(r => /\/(events|progress|encouragements)$/.test(r.url))).toBe(false);
   await actor.click(screen.getByRole('button', { name: 'Join group' }));
   expect(await screen.findByText('You joined Algorithms.')).toBeInTheDocument();
   expect(records).toContainEqual({ url: '/api/groups/5/members', method: 'POST', body: undefined });

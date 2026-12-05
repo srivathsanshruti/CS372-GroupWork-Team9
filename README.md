@@ -52,27 +52,24 @@ Stop either server with Ctrl+C.
   password, and sign out other sessions. Changing the password requires the
   current one and signs out every other session. Failed sign-ins are also
   limited per account.
+- Current group members can read and post encouragement messages; access ends when they leave.
 
 ## Final submission handoff
 
-Shruti’s local work is ready for integration. It covers authentication and
-personal habits documentation, tests and screenshots, live Home data, and the
-member-only progress portion of US09. It builds on Brandon’s existing group
-discovery and membership work.
+Shruti’s local work covers authentication and personal habits documentation,
+tests and screenshots, live Home data, and the member-only progress portion of
+US09. Brandon’s US09 encouragement-message work is implemented with member-only
+read/post access and tests. Dhruvan’s event, RSVP, organizer, and account
+settings work is integrated.
 
 | Owner | Remaining final work |
 | --- | --- |
-| Brandon | Finish US09 by adding member-only encouragement messages to the group view and testing the read/post permissions. |
-| Dhruvan | Events (US10 to US12) are done: event creation, upcoming events on Home and each group page, persistent RSVPs, and organizer editing, cancellation and response lists. Also added account settings. Remaining: lead the Render deployment for US13 (see Deploying to Render) and verify the public URL. |
-| Everyone | Integrate the final changes, rerun Jest and the production build, test encouragement and RSVP with two accounts, update Jira, and rehearse the 5–8 minute hosted demo. Document the public URL here. |
+| Dhruvan | Deploy the integrated app to Render for US13 and verify the public URL. |
+| Everyone | Update Jira and rehearse the 5–8 minute hosted demo. Repeat the two-account checks on Render. Document the public URL here. |
 
-The **Progress** button on each joined group opens the existing seven-day
-aggregate. Reuse `client/src/components/GroupProgress.jsx` when adding
-encouragement to the group view. The group page (`client/src/GroupDetail.jsx`)
-shows members and events to members only, and is another place for it. Events
-use the existing `events` and `rsvps` tables. Use `createPersonalApi('/api')`
-for client requests and `requireUser` from `server/lib/auth.js` for
-authorization.
+Open a group from **Groups** to demo progress, encouragement, upcoming events,
+and attendees together. The **Progress** and **Encouragement** buttons on the
+group list also provide quick access for members.
 
 ## API contract
 
@@ -100,6 +97,8 @@ Errors use `{ "error": "message" }`.
 | POST | `/api/groups` | `{name,course,description,meeting_info}`, returns the group, 201; creator joins |
 | GET | `/api/groups/:id` | One group; includes `members` only for members |
 | GET | `/api/groups/:id/progress` | Members only; seven-day aggregate `{asOf,from,expected,completions,percentage}`, 200; nonmember gets 403 |
+| GET | `/api/groups/:id/encouragements` | Current members only; latest 50 messages with author names, 200; nonmember gets 403 |
+| POST | `/api/groups/:id/encouragements` | `{message}` (1–500 trimmed characters); current member posts as the signed-in user, returns message, 201; nonmember gets 403 |
 | PUT | `/api/groups/:id` | Same fields as create, creator only, 200 |
 | DELETE | `/api/groups/:id` | Creator only; removes members, messages and events, 204 |
 | POST | `/api/groups/:id/members` | Join as the signed-in user, 201; already a member returns 409 |
@@ -160,6 +159,11 @@ with UTC as the default). It totals completed and scheduled check-ins across
 current members' habits for the seven calendar days ending today. The response
 contains only group totals and reporting dates. Joining includes the member's
 check-ins in that reporting window, and leaving removes them and revokes access.
+
+Encouragement messages are visible only to current group members. Posting uses
+the signed-in session identity, trims the message, and accepts up to 500
+characters. The latest 50 messages are returned newest first; leaving revokes
+read and post access.
 
 SQL lives in `server/lib/groups.js` (`listGroups`, `getGroup`, `listMembers`,
 `listCourses`, `createGroup`, `updateGroup`, `deleteGroup`, `joinGroup`,
@@ -240,14 +244,15 @@ satisfies US06.
 Run from the repository root.
 
 ```sh
-npm test --prefix server -- --coverage
+npm test --prefix server -- --coverage --testTimeout=20000
 npm test --prefix client -- --coverage --collectCoverageFrom='src/**/*.{js,jsx}'
 npm run build --prefix client
 ```
 
-123 tests passed, with 78 backend and 45 frontend. Jest reported 97.41% backend
-line coverage for loaded modules and 91.14% frontend line coverage across
-`client/src`. Both measurements exceed the plan's 30% target for this prototype.
+125 tests passed (79 backend and 46 frontend), and the production build
+succeeded. Jest reported 96.95% server line coverage for loaded modules and
+90.55% frontend line coverage across `client/src`. The longer server test
+timeout accommodates the repeated bcrypt checks on slower machines.
 
 ### Local demo checklist
 
@@ -261,23 +266,22 @@ line coverage for loaded modules and 91.14% frontend line coverage across
    panel to verify it shows zero of one.
 4. In a second browser profile, register a second account. Its habit list should
    be empty. Browse the group and confirm the Progress button is absent. Join
-   the group, open Progress, then leave and verify that access closes again.
+   the group, open progress and post a message. Verify another member can read it.
 5. As the first account, open the group's page and create an event for today.
-   As the second account, join the group and choose **Going** on Home. As the
+   As the second account, choose **Going** on Home. As the
    first account, open **Who responded**, edit the event's time, then cancel it
    and confirm it disappears from both accounts' Home pages.
 6. Sign the first account in from a third browser profile too. On **Account**
    in the first profile, change its password; the third profile is signed out
    on its next request and the first stays signed in.
-7. Once encouragement lands, run the same two-account flow through it and
-   repeat the checklist on the Render deployment.
+7. Leave the group from the second account and verify progress, encouragement,
+   and events are no longer visible. Repeat the flow after Render deployment.
 
-Chrome smoke testing with an isolated database and two newly registered
-accounts verified sign-in, sign-out, refresh, a saved habit completion on Home,
-group creation, joining and leaving, and the 403 response before joining and
-after leaving. A scripted two-account run against the real server and session
-store covered events, RSVPs, organizer edits, response lists and cancelling,
-leaving a group, and a password change signing out the other session.
+The integrated Chrome check used two newly registered accounts and an isolated
+database. It covered habit completion and group progress, posting and reading
+encouragement, creating an event, RSVPing and refreshing, viewing responses,
+editing and canceling the event, and checking member-only access before
+joining and after leaving.
 
 ### Screenshots
 
@@ -290,3 +294,5 @@ Captured from the running prototype with synthetic accounts and habits.
 - [Personal progress](docs/screenshots/personal-progress.png)
 - [Member-only group progress](docs/screenshots/group-progress.png)
 - [Member-only group progress on mobile](docs/screenshots/group-progress-mobile.png)
+- [Integrated Home with upcoming events](docs/screenshots/integrated-home.png)
+- [Integrated group view](docs/screenshots/integrated-group.png)

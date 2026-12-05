@@ -3,6 +3,8 @@ import { createPersonalApi, localDate } from './api';
 import SiteHeader from './components/SiteHeader';
 import EventCard from './components/EventCard';
 import EventForm from './components/EventForm';
+import GroupProgress from './components/GroupProgress';
+import GroupEncouragements from './components/GroupEncouragements';
 import './style.css';
 
 // One group: details, membership, members and upcoming events.
@@ -108,6 +110,10 @@ export default function GroupDetail({ user, groupId, apiBase = '/api', onSignOut
                   {member.name}{member.id === group.creator_id && <span className="group-tag">Creator</span>}{member.id === user?.id && <span className="group-tag">You</span>}
                 </li>)}</ul>
               </section>
+              <div className="group-accountability">
+                <GroupProgress group={group} api={api} onSignedOut={onSignedOut} />
+                <GroupEncouragements group={group} api={api} onSignedOut={onSignedOut} />
+              </div>
             </div>
             {editor && <EventForm key={editor === 'new' ? 'new' : editor.id} event={editor === 'new' ? null : editor} saving={saving} onCancel={() => setEditor(null)} onSave={saveEvent} />}
           </div>}

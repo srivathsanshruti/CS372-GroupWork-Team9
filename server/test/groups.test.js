@@ -216,3 +216,35 @@ test('group progress reflects live completions and exposes aggregate data only t
   await member.delete('/api/groups/1/members/me').expect(204);
   await member.get(url).expect(403);
 });
+
+test('encouragement messages can only be read and posted by current group members', async () => {
+  const owner = request(appFor(1));
+  const member = request(appFor(2));
+  const outsider = request(appFor(3));
+  const url = '/api/groups/1/encouragements';
+
+  await request(appFor(null)).get(url).expect(401);
+  await request(appFor(null)).post(url).send({ message: 'Keep going!' }).expect(401);
+  await outsider.get(url).expect(403);
+  await outsider.post(url).send({ message: 'Keep going!' }).expect(403);
+  await outsider.post(url).send({ message: '   ' }).expect(403);
+  await member.get('/api/groups/999/encouragements').expect(404);
+  await member.post('/api/groups/999/encouragements').send({ message: 'Keep going!' }).expect(404);
+
+  expect((await member.get(url).expect(200)).body).toEqual([]);
+  const posted = await member.post(url).send({ message: '  You have got this!  ', user_id: 3 }).expect(201);
+  expect(posted.body).toMatchObject({
+    id: expect.any(Number), user_id: 2, author_name: 'Bob',
+    message: 'You have got this!', created_at: expect.any(String)
+  });
+  expect((await owner.get(url).expect(200)).body).toEqual([posted.body]);
+
+  for (const body of [{}, { message: '' }, { message: '   ' }, { message: 5 }, { message: 'x'.repeat(501) }]) {
+    await member.post(url).send(body).expect(400);
+  }
+  expect((await query(db, 'get', 'SELECT COUNT(*) AS n FROM encouragement_messages WHERE group_id = 1')).n).toBe(1);
+
+  await member.delete('/api/groups/1/members/me').expect(204);
+  await member.get(url).expect(403);
+  await member.post(url).send({ message: 'Still cheering!' }).expect(403);
+});
