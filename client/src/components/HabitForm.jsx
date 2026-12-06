@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { localDate, WEEKDAYS, WEEK_ORDER } from '../api';
 
+const templates = [
+  { title: 'Morning walk', goal: 'Walk outside for 20 minutes before class', frequency: 'daily' },
+  { title: 'Pack lunch', goal: 'Pack lunch and a snack before leaving for class', frequency: 'weekdays', weekdays: [1, 2, 3, 4, 5] },
+  { title: 'Read before bed', goal: 'Read 15 pages with my phone put away', frequency: 'daily' }
+];
+
 export default function HabitForm({ habit, saving, onSave, onCancel }) {
   const [values, setValues] = useState({
     title: habit?.title || '', goal: habit?.goal || '',
@@ -14,6 +20,16 @@ export default function HabitForm({ habit, saving, onSave, onCancel }) {
     <div className="section-heading"><h2 id="editor-title">{habit ? 'Edit habit' : 'New habit'}</h2><button className="btn btn-sm btn-link" disabled={saving} onClick={onCancel}>Cancel</button></div>
     <form onSubmit={event => { event.preventDefault(); onSave(custom ? { ...values, weekdays } : values); }}>
       <fieldset disabled={saving}>
+        {!habit && <fieldset className="habit-templates">
+          <legend className="form-label">Starter templates</legend>
+          <div className="habit-template-options">
+            {templates.map(({ weekdays: days, ...template }) => <button key={template.title}
+              className="btn btn-sm btn-outline-secondary" type="button" onClick={() => {
+                setValues(current => ({ ...current, ...template }));
+                setWeekdays(days ?? []);
+              }}>{template.title}</button>)}
+          </div>
+        </fieldset>}
         <label className="form-label" htmlFor="habit-title">Name</label>
         <input autoFocus id="habit-title" name="title" className="form-control mb-3" maxLength={120} required value={values.title} onChange={update} placeholder="Review lecture notes" />
         <label className="form-label" htmlFor="habit-goal">Goal</label>

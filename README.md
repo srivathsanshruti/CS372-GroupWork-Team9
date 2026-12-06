@@ -56,7 +56,7 @@ run the demo command again. Use these credentials only for local rehearsal.
 On **Home**, use the checklist under **Today’s check-ins** to check off or
 undo a habit. In **My Habits**, **Weekly Reset** summarizes scheduled check-ins
 from Monday through today and links to the goal editor. When creating a habit,
-choose **Selected days** to schedule it for specific weekdays.
+pick a starter template or choose **Selected days** to schedule it for specific weekdays. Templates fill editable fields and save only when you submit.
 
 ## Implemented
 
@@ -281,7 +281,7 @@ npm test --prefix client -- --coverage --collectCoverageFrom='src/**/*.{js,jsx}'
 npm run build --prefix client
 ```
 
-129 tests passed (80 backend and 49 frontend), and the production build
+130 tests passed (80 backend and 50 frontend), and the production build
 succeeded. The integration coverage run reported 96.95% server line coverage for loaded modules and
 90.55% frontend line coverage across `client/src`. The longer server test
 timeout accommodates the repeated bcrypt checks on slower machines.

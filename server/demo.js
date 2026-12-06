@@ -63,8 +63,8 @@ async function prepareDemo() {
         (1, 2, 'Nice work keeping up with the morning runs this week!'),
         (1, 1, 'I’ll bring a few sample problems to our next study session.')`);
       await run(`INSERT INTO events (id, group_id, organizer_id, title, event_date, event_time, location, description) VALUES
-        (1, 1, 1, 'Final demo rehearsal', ?, '16:00', 'Library, Room 204', 'Bring a laptop. Run the demo with two accounts, then spend ten minutes checking the mobile layout.'),
-        (2, 1, 2, 'JavaScript review', ?, '15:00', 'Computing lab', 'Pair up to build a React form, then swap laptops and test an API validation error.')`,
+        (1, 1, 1, 'CS 372 Demo Dress Rehearsal', ?, '16:00', 'Library, Room 204', 'Bring a laptop. Run the demo with two accounts, then spend ten minutes checking the mobile layout.'),
+        (2, 1, 2, 'React Forms and API Debugging Lab', ?, '15:00', 'Computing lab', 'Pair up to build a React form, then swap laptops and test an API validation error.')`,
         [date(2), date(4)]);
       await run(`INSERT INTO rsvps (event_id, user_id, status) VALUES (1, 2, 'attending'), (2, 1, 'not_attending')`);
     } finally {

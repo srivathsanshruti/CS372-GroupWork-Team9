@@ -249,12 +249,11 @@
   --ink: #202f29;
   --muted: #52645b;
   --line: #d8e2d8;
-  --accent: #28604d;
-  --accent-dark: #194734;
-  --tint: #e4efe6;
-  --nav: #173b32;
+  --accent: #366451;
+  --accent-dark: #244c3b;
+  --tint: #eef4ef;
   --radius: 14px;
-  background: #f5f6ef;
+  background: #f8f8f3;
 }
 .personal-app .app-header { background: #fbfcf6; border-bottom: 1px solid var(--line); color: var(--ink); }
 .personal-app .header-inner { min-height: 74px; }
@@ -278,17 +277,17 @@
 .personal-app .home-checkin {
   overflow: hidden;
   padding: 30px;
-  color: #fff;
-  background: var(--nav);
-  background-image: repeating-linear-gradient(128deg, transparent 0 17px, #ffffff09 17px 18px);
-  border: 1px solid #275044;
+  color: var(--ink);
+  background: #e7f0e6;
+  background-image: repeating-linear-gradient(128deg, transparent 0 17px, #244c3b09 17px 18px);
+  border: 1px solid #cfded0;
 }
 .personal-app .home-checkin h2 { font-size: clamp(1.25rem, 2.8vw, 1.65rem); letter-spacing: -.02em; }
-.personal-app .home-summary { color: #deeee6; }
-.personal-app .home-checkin-rate { color: #f9d599; font-size: clamp(2.2rem, 5vw, 3.65rem); }
+.personal-app .home-summary { color: var(--muted); }
+.personal-app .home-checkin-rate { color: var(--accent-dark); font-size: clamp(2.2rem, 5vw, 3.65rem); }
 .personal-app .home-checkin-rate small { color: inherit; }
-.personal-app .checkin-track { height: 8px; margin-top: 20px; overflow: hidden; border-radius: 6px; background: #ffffff29; }
-.personal-app .checkin-track > span { display: block; height: 100%; border-radius: inherit; background: #f2c678; }
+.personal-app .checkin-track { height: 8px; margin-top: 20px; overflow: hidden; border-radius: 6px; background: #c5d8c7; }
+.personal-app .checkin-track > span { display: block; height: 100%; border-radius: inherit; background: #578468; }
 .personal-app .home-card { padding-top: 20px; }
 .personal-app .home-card h2 { font-size: 18px; }
 .personal-app .home-card .section-heading { margin-bottom: 13px; }
@@ -306,7 +305,7 @@
   display: grid;
   place-items: center;
   min-height: 100%;
-  background-color: #d7e9db;
+  background-color: #edf3ea;
   background-image: linear-gradient(#173b3210 1px, transparent 1px), linear-gradient(90deg, #173b3210 1px, transparent 1px);
   background-size: 26px 26px;
   background-position: center;
@@ -383,16 +382,20 @@
   gap: 9px;
   min-height: 42px;
   padding: 7px 11px;
-  border: 1px solid #ffffff32;
+  border: 1px solid #cbdacb;
   border-radius: 8px;
-  background: #ffffff12;
+  background: #ffffffa6;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.personal-app .home-checkin-list input { width: 18px; height: 18px; flex-shrink: 0; accent-color: #f2c678; }
-.personal-app .home-checkin-list input:focus-visible { outline-color: #f2c678; }
-.personal-app .home-checkin-error { margin: 12px 0 0; color: #ffe3d3; }
+.personal-app .home-checkin-list input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--accent); }
+.personal-app .home-checkin-list input:focus-visible { outline-color: var(--accent-dark); }
+.personal-app .home-checkin-error { margin: 12px 0 0; color: #8b342e; }
 .personal-app .weekday-picker legend { margin-bottom: 6px; }
 .personal-app .weekday-options { display: flex; flex-wrap: wrap; gap: 5px; }
 .personal-app .weekday-options label { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 .personal-app .weekday-options input { accent-color: var(--accent); }
+
+.personal-app .habit-templates { margin-bottom: 17px; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
+.personal-app .habit-template-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.personal-app .habit-template-options .btn { font-size: 12px; min-height: 34px; padding: 4px 8px; }

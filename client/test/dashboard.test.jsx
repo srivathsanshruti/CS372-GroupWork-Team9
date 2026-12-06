@@ -123,3 +123,20 @@ test('custom habit schedules submit the selected weekdays', async () => {
   expect(JSON.parse(records.find(item => item.options.method === 'POST').options.body))
     .toMatchObject({ frequency: 'weekdays', weekdays: [1, 5] });
 });
+
+test('a starter template fills an editable goal and selected-day schedule', async () => {
+  const actor = userEvent.setup();
+  await load();
+  await actor.click(screen.getByRole('button', { name: '+ Add habit' }));
+  await actor.click(screen.getByRole('button', { name: 'Pack lunch' }));
+  expect(screen.getByLabelText('Name')).toHaveValue('Pack lunch');
+  expect(screen.getByLabelText('Repeat')).toHaveValue('weekdays');
+  expect(screen.getByRole('checkbox', { name: 'Mon' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'Sun' })).not.toBeChecked();
+  await actor.clear(screen.getByLabelText('Goal'));
+  await actor.type(screen.getByLabelText('Goal'), 'Pack lunch before lab');
+  await actor.click(screen.getByRole('button', { name: 'Add habit' }));
+  await screen.findByText('Habit added.');
+  expect(JSON.parse(records.find(item => item.options.method === 'POST').options.body))
+    .toMatchObject({ title: 'Pack lunch', goal: 'Pack lunch before lab', frequency: 'weekdays', weekdays: [1, 2, 3, 4, 5] });
+});
