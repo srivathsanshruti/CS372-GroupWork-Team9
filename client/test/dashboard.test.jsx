@@ -68,8 +68,9 @@ test('delete requires confirmation; cancelling makes no delete request', async (
 test('progress period is sent to the API', async () => {
   const user=userEvent.setup(); await load();
   await user.click(screen.getByRole('button',{name:'Progress'}));
+  const beforeFilter = records.length;
   await user.selectOptions(screen.getByLabelText('Reporting period'),'7');
-  await waitFor(()=>expect(records.some(item=>item.url.includes('from='))).toBe(true));
+  await waitFor(()=>expect(records.slice(beforeFilter).some(item=>item.url.includes('from='))).toBe(true));
   expect(screen.getByRole('progressbar',{name:'Overall completion'})).toHaveAttribute('aria-valuenow','0');
 });
 test('expired session clears private data and uses the host login callback', async () => {
@@ -86,4 +87,39 @@ test('backend errors display without pretending a save succeeded', async () => {
   await user.click(screen.getByRole('checkbox'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Already completed.');
   expect(screen.queryByText('Completion saved.')).not.toBeInTheDocument();
+});
+
+test('Weekly Reset shows this week’s habit check-ins and opens the goal editor', async () => {
+  const actor = userEvent.setup();
+  const fallback = global.fetch;
+  global.fetch = jest.fn((url, options) => {
+    const from = new URL(url, 'http://localhost').searchParams.get('from');
+    if (from && (!options || options.method === 'GET')) {
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({
+        ...progress, from, habits: [{ ...habit, completedToday: true, completions: 1, percentage: 100 }], completions: 1
+      }) });
+    }
+    return fallback(url, options);
+  });
+  render(<PersonalDashboard />);
+  expect(await screen.findByRole('heading', { name: 'Weekly Reset' })).toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: 'Read chapter this week' })).toHaveAttribute('aria-valuenow', '100');
+  await actor.click(screen.getByRole('button', { name: 'Adjust goal for Read chapter' }));
+  expect(screen.getByRole('textbox', { name: 'Goal' })).toHaveValue('Read 10 pages');
+});
+
+test('custom habit schedules submit the selected weekdays', async () => {
+  const actor = userEvent.setup();
+  await load();
+  await actor.click(screen.getByRole('button', { name: '+ Add habit' }));
+  await actor.type(screen.getByLabelText('Name'), 'Run after class');
+  await actor.type(screen.getByLabelText('Goal'), 'Jog for 20 minutes');
+  await actor.selectOptions(screen.getByLabelText('Repeat'), 'weekdays');
+  expect(screen.getByRole('button', { name: 'Add habit' })).toBeDisabled();
+  await actor.click(screen.getByRole('checkbox', { name: 'Mon' }));
+  await actor.click(screen.getByRole('checkbox', { name: 'Fri' }));
+  await actor.click(screen.getByRole('button', { name: 'Add habit' }));
+  await screen.findByText('Habit added.');
+  expect(JSON.parse(records.find(item => item.options.method === 'POST').options.body))
+    .toMatchObject({ frequency: 'weekdays', weekdays: [1, 5] });
 });

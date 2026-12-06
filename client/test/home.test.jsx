@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Home from '../src/Home';
+import { localDate } from '../src/api';
 
 const user = { id: 1, name: 'Alex Rivera' };
 
@@ -12,7 +13,7 @@ test('loads saved habits and memberships, and counts only habits due today', asy
   ] } : path === '/events' ? [] : [{ id: 3, name: 'Algorithms Crew', course: 'CS 372' }]);
   render(<Home user={user} api={api} />);
   expect(await screen.findByText('1 of 1 scheduled habits checked in today')).toBeInTheDocument();
-  expect(screen.getByText('Review notes')).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: 'Review notes' })).toBeChecked();
   expect(screen.getByText('Algorithms Crew')).toBeInTheDocument();
   expect(api).toHaveBeenCalledWith('/groups?mine=1', expect.anything());
 });
@@ -58,4 +59,29 @@ test('an events failure keeps the rest of the homepage', async () => {
   render(<Home user={user} api={api} />);
   expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load events.');
   expect(screen.getByRole('link', { name: 'Add your first habit.' })).toBeInTheDocument();
+});
+
+test('checks off and undoes a habit from Home using the saved state', async () => {
+  const today = localDate();
+  let completedToday = false;
+  const api = jest.fn(async (path, options) => {
+    if (path === '/progress') return {
+      asOf: today, habits: [{ id: 5, title: 'Morning run', percentage: completedToday ? 100 : 0, completedToday, dueToday: true }]
+    };
+    if (path.startsWith('/habits/5/completions')) {
+      completedToday = options.method === 'POST';
+      return null;
+    }
+    return [];
+  });
+  render(<Home user={user} api={api} />);
+  const checkbox = await screen.findByRole('checkbox', { name: 'Morning run' });
+  await userEvent.click(checkbox);
+  expect(await screen.findByText('1 of 1 scheduled habits checked in today')).toBeInTheDocument();
+  expect(checkbox).toBeChecked();
+  expect(api).toHaveBeenCalledWith('/habits/5/completions', { method: 'POST', body: { completed_date: today } });
+  await userEvent.click(checkbox);
+  expect(await screen.findByText('0 of 1 scheduled habits checked in today')).toBeInTheDocument();
+  expect(checkbox).not.toBeChecked();
+  expect(api).toHaveBeenCalledWith('/habits/5/completions/' + today, { method: 'DELETE' });
 });

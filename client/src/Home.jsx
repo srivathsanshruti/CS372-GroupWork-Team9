@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import SiteHeader from './components/SiteHeader';
 import EventCard from './components/EventCard';
-import { localDate } from './api';
+import { localDate, writeHabitCheckIn } from './api';
 import './style.css';
 
 export default function Home({ user, onSignOut, api, onSignedOut }) {
   const [home, setHome] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [checkInBusy, setCheckInBusy] = useState(false);
+  const [checkInError, setCheckInError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -23,6 +25,26 @@ export default function Home({ user, onSignOut, api, onSignedOut }) {
       });
     return () => controller.abort();
   }, [api, attempt, onSignedOut]);
+
+  async function checkIn(habit) {
+    setCheckInBusy(true);
+    setCheckInError('');
+    let saved = false;
+    try {
+      const today = localDate();
+      if (home.progress.asOf === today) {
+        await writeHabitCheckIn(api, habit.id, today, !habit.completedToday);
+        saved = true;
+      }
+      const progress = await api('/progress');
+      setHome(current => ({ ...current, progress }));
+    } catch (error) {
+      if (error.status === 401) onSignedOut();
+      else setCheckInError(saved ? 'Check-in saved. Refresh the page to see the updated total.' : error.message);
+    } finally {
+      setCheckInBusy(false);
+    }
+  }
 
   // Events load on their own so a failure here leaves the rest of the page.
   const [events, setEvents] = useState(null);
@@ -77,7 +99,7 @@ export default function Home({ user, onSignOut, api, onSignedOut }) {
           <div className="home-checkin-top">
             <div>
               <h2 id="checkin-heading">Today’s check-ins</h2>
-              <p className="home-summary">{due.length
+              <p className="home-summary" aria-live="polite">{due.length
                 ? `${checkedIn} of ${due.length} scheduled habits checked in today`
                 : 'No habits scheduled for today.'}</p>
             </div>
@@ -87,6 +109,16 @@ export default function Home({ user, onSignOut, api, onSignedOut }) {
             aria-valuenow={todayPercentage} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ width: `${todayPercentage}%` }} />
           </div>}
+          {checkInError && <p className="home-checkin-error" role="alert">{checkInError}</p>}
+          {due.length > 0 && <ul className="home-checkin-list" aria-label="Habits due today">
+            {due.map(habit => <li key={habit.id}>
+              <label>
+                <input type="checkbox" checked={habit.completedToday} disabled={checkInBusy}
+                  onChange={() => checkIn(habit)} />
+                <span>{habit.title}</span>
+              </label>
+            </li>)}
+          </ul>}
         </section>
         <div className="home-layout">
           <section className="home-card" aria-labelledby="my-goals-heading">

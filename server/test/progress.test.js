@@ -117,3 +117,25 @@ test('password hashes never appear in personal responses', async () => {
   const response=await request(appFor(1)).get('/api/me');
   expect(response.body).toEqual({id:1,name:'Alice',email:'a@example.test'});
 });
+
+test('selected weekdays determine allowed check-ins and progress across partial weeks', async () => {
+  const agent = request(appFor(1));
+  const habit = { title: 'Run after class', goal: 'Jog for 20 minutes', frequency: 'weekdays', weekdays: [5, 1, 3], start_date: '2026-01-05' };
+  for (const weekdays of [[], [1, 1], [7], ['1']]) {
+    await agent.post('/api/habits').send({ ...habit, weekdays }).expect(400);
+  }
+  const created = await agent.post('/api/habits').send(habit).expect(201);
+  expect(created.body).toMatchObject({ frequency: 'weekdays', weekdays: [1, 3, 5] });
+  const id = created.body.id;
+  const checkIns = `/api/habits/${id}/completions`;
+  await agent.post(checkIns).send({ completed_date: '2026-01-06' }).expect(400);
+  await agent.post(checkIns).send({ completed_date: '2026-01-07' }).expect(201);
+  await agent.post(checkIns).send({ completed_date: '2026-01-09' }).expect(201);
+  await agent.put('/api/habits/' + id).send({ ...habit, goal: 'Jog for 15 minutes' }).expect(200);
+  await agent.put('/api/habits/' + id).send({ ...habit, weekdays: [1, 5] }).expect(409);
+  const report = await agent.get('/api/progress?from=2026-01-06&asOf=2026-01-12').expect(200);
+  expect(report.body.habits.find(item => item.id === id))
+    .toMatchObject({ expected: 3, completions: 2, percentage: 67, dueToday: true, weekdays: [1, 3, 5] });
+  const restDay = await agent.get('/api/progress?asOf=2026-01-10').expect(200);
+  expect(restDay.body.habits.find(item => item.id === id).dueToday).toBe(false);
+});

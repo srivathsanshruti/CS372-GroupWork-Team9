@@ -1,8 +1,9 @@
+const { dayNumber, weekday, publicSchedule, scheduledWeekdays, countScheduled } = require('./habitSchedule');
+
 function validDate(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
-const dayNumber = date => Date.parse(date + 'T00:00:00Z') / 86400000;
 
 function currentDate(timeZone = 'UTC') {
   return new Intl.DateTimeFormat('en-CA', {
@@ -15,17 +16,17 @@ function summarize(habits, history, asOf, from = null) {
   const end = dayNumber(asOf);
   const rows = habits.map(habit => {
     const start = dayNumber(habit.start_date);
-    const interval = habit.frequency === 'weekly' ? 7 : 1;
-    const windowStart = from ? Math.max(start, dayNumber(from)) : start;
-    const first = start + Math.max(0, Math.ceil((windowStart - start) / interval)) * interval;
-    const expected = Math.max(0, Math.floor((end - first) / interval) + 1);
-    const completions = history.filter(row => row.habit_id === habit.id &&
-      dayNumber(row.completed_date) >= first && dayNumber(row.completed_date) <= end &&
-      (dayNumber(row.completed_date) - start) % interval === 0).length;
-    return { ...habit, expected, completions,
+    const days = scheduledWeekdays(habit);
+    const first = from ? Math.max(start, dayNumber(from)) : start;
+    const expected = countScheduled(days, first, end);
+    const completions = history.filter(row => {
+      const day = dayNumber(row.completed_date);
+      return row.habit_id === habit.id && day >= first && day <= end && days.includes(weekday(day));
+    }).length;
+    return { ...publicSchedule(habit), expected, completions,
       percentage: expected ? Math.round(completions / expected * 100) : 0,
       completedToday: history.some(row => row.habit_id === habit.id && row.completed_date === asOf),
-      dueToday: habit.status === 'active' && end >= start && (end - start) % interval === 0 };
+      dueToday: habit.status === 'active' && end >= start && days.includes(weekday(end)) };
   });
   const expected = rows.reduce((sum, habit) => sum + habit.expected, 0);
   const completions = rows.reduce((sum, habit) => sum + habit.completions, 0);

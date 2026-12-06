@@ -53,6 +53,11 @@ The demo retains your changes between runs. To refresh the dates and restore
 the examples, stop the demo server, move `server/database/demo.db` aside, and
 run the demo command again. Use these credentials only for local rehearsal.
 
+On **Home**, use the checklist under **Today’s check-ins** to check off or
+undo a habit. In **My Habits**, **Weekly Reset** summarizes scheduled check-ins
+from Monday through today and links to the goal editor. When creating a habit,
+choose **Selected days** to schedule it for specific weekdays.
+
 ## Implemented
 
 - Registration, email/password sign-in, session restoration, and sign-out.
@@ -60,7 +65,7 @@ run the demo command again. Use these credentials only for local rehearsal.
 - New session IDs on registration/login; server-side session invalidation on logout.
 - SQLite session persistence; HttpOnly/SameSite cookies, cross-origin mutation
   checks, no-store API responses, and rate limiting of failed auth attempts.
-- Habit creation, editing, deletion, daily/weekly schedules, and completion/undo.
+- Habit creation, editing, deletion, daily, weekly, or selected-weekday schedules, and completion/undo from Home or My Habits.
 - Overall/per-habit progress and history with all-time, seven-day and thirty-day windows.
 - Server-side user ownership checks on every personal read and write.
 - Study groups: create, browse, search, filter by course, join, leave, edit and
@@ -108,7 +113,7 @@ Errors use `{ "error": "message" }`.
 | PUT | `/api/account/password` | `{current_password,new_password}`, returns `{user,signed_out}`, 200; wrong current password 403 |
 | POST | `/api/account/sign-out-others` | Ends your other sessions, returns `{signed_out}` |
 | GET | `/api/habits` | Current user's habits |
-| POST | `/api/habits` | `{title,goal,frequency,start_date}` → created habit, 201 |
+| POST | `/api/habits` | `{title,goal,frequency,start_date,weekdays?}` → created habit, 201 |
 | PUT | `/api/habits/:id` | Same habit fields → updated habit, 200 |
 | DELETE | `/api/habits/:id` | Deletes owned habit and completions, 204 |
 | GET | `/api/progress?asOf=YYYY-MM-DD&from=YYYY-MM-DD` | `{asOf,from,expected,completions,percentage,habits,history}` |
@@ -156,6 +161,11 @@ address per 15 minutes, so guesses spread across many IPs still slow down; the
 tradeoff is that someone who knows an address can block its sign-in for 15
 minutes. Wrong current passwords on the account page are limited to 10 per
 account per 15 minutes. Restart resets these single-process limiters.
+
+For a custom schedule, send `frequency: "weekdays"` and `weekdays` as distinct
+integers from 0 (Sunday) to 6 (Saturday). Scheduled dates begin on or after the
+start date. Existing daily and weekly habits retain their schedules. As with
+other schedules, record the new weekday pattern before the first completion.
 
 ## Group behavior
 
@@ -271,8 +281,8 @@ npm test --prefix client -- --coverage --collectCoverageFrom='src/**/*.{js,jsx}'
 npm run build --prefix client
 ```
 
-125 tests passed (79 backend and 46 frontend), and the production build
-succeeded. Jest reported 96.95% server line coverage for loaded modules and
+129 tests passed (80 backend and 49 frontend), and the production build
+succeeded. The integration coverage run reported 96.95% server line coverage for loaded modules and
 90.55% frontend line coverage across `client/src`. The longer server test
 timeout accommodates the repeated bcrypt checks on slower machines.
 
