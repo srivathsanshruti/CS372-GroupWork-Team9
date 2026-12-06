@@ -87,8 +87,7 @@ settings work is integrated.
 
 | Owner | Remaining final work |
 | --- | --- |
-| Dhruvan | Deploy the integrated app to Render for US13 and verify the public URL. |
-| Everyone | Update Jira and rehearse the 5–8 minute hosted demo. Repeat the two-account checks on Render. Document the public URL here. |
+| Everyone | Confirm Jira is up to date, rehearse the 5–8 minute hosted demo, upload the project ZIP, and complete the individual peer reviews. |
 
 Open a group from **Groups** to demo progress, encouragement, upcoming events,
 and attendees together. The **Progress** and **Encouragement** buttons on the
@@ -229,6 +228,8 @@ outside the planned registration/login stories.
 
 ## Deploying to Render with Turso
 
+The public deployment is [Group Work](https://cs372-groupwork-team9.onrender.com/).
+
 Use an empty Turso Cloud libSQL database and deploy the `final-integration`
 branch with the Render Blueprint in `render.yaml`. It creates one free Node
 web service for both the frontend and API. Render prompts for
@@ -242,7 +243,7 @@ rehearsal database.
 
 After deployment, open the HTTPS URL on a second device. Register two test
 accounts, check off a habit, and verify that an RSVP survives an app restart.
-Record the verified URL here for the final presentation. The free web service
+The free web service
 can take about a minute to wake after inactivity.
 
 ## Habit and progress behavior

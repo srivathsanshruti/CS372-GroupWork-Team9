@@ -36,11 +36,11 @@ async function prepareDemo() {
         await run('INSERT INTO users (id, name, email, password_hash) VALUES (?, ?, ?, ?)', [id, name, email, hash]);
       }
       for (const [id, user, title, goal, frequency, start, completed] of [
-        [1, 1, 'Review algorithms', 'Solve two practice problems', 'daily', -5, [-5, -4, -2, 0]],
-        [2, 1, 'Read course notes', 'Spend 20 minutes reviewing', 'daily', -5, [-5, -3, -1]],
-        [3, 1, 'Plan the study week', 'Block time for assignments', 'weekly', -7, [-7]],
-        [4, 2, 'Practice JavaScript', 'Work through one exercise', 'daily', -4, [-4, -3, -1]],
-        [5, 3, 'Review database concepts', 'Make five flashcards', 'daily', -4, [-4, -2, 0]]
+        [1, 1, 'Morning run', 'Run or jog for 25 minutes', 'daily', -5, [-5, -4, -2, 0]],
+        [2, 1, 'Pack lunch', 'Pack lunch and a snack before class', 'daily', -5, [-5, -3, -1]],
+        [3, 1, 'Sunday reset', 'Do laundry and plan the week', 'weekly', -7, [-7]],
+        [4, 2, 'Walk after class', 'Take a 20-minute walk before heading home', 'daily', -4, [-4, -3, -1]],
+        [5, 3, 'Read before bed', 'Read 15 pages with my phone put away', 'daily', -4, [-4, -2, 0]]
       ]) {
         await run('INSERT INTO habits (id, user_id, title, goal, frequency, start_date) VALUES (?, ?, ?, ?, ?, ?)',
           [id, user, title, goal, frequency, date(start)]);
@@ -53,7 +53,7 @@ async function prepareDemo() {
         (2, 3, 'Database Lab Partners', 'CS 360', 'Pair up for SQL practice and database design.', 'Computing lab')`);
       await run('INSERT INTO group_members (group_id, user_id) VALUES (1, 1), (1, 2), (2, 3)');
       await run(`INSERT INTO encouragement_messages (group_id, user_id, message) VALUES
-        (1, 2, 'Nice work keeping up with the algorithm practice this week!'),
+        (1, 2, 'Nice work keeping up with the morning runs this week!'),
         (1, 1, 'I’ll bring a few sample problems to our next study session.')`);
       await run(`INSERT INTO events (id, group_id, organizer_id, title, event_date, event_time, location, description) VALUES
         (1, 1, 1, 'Final demo rehearsal', ?, '16:00', 'Library, Room 204', 'Practice the presentation and review the live demo.'),

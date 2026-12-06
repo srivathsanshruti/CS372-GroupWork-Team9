@@ -117,7 +117,13 @@
   .personal-app .page-heading { gap: 12px; }
   .personal-app h1 { font-size: 25px; }
   .personal-app .today-section { padding-left: 16px; padding-right: 16px; }
-  .personal-app .habit-table { min-width: 610px; }
+  .personal-app .habit-table { width: 100%; table-layout: fixed; }
+  .personal-app .habit-table :is(th, td) { padding: 12px 5px; overflow-wrap: anywhere; }
+  .personal-app .habit-table th:first-child { width: 43%; }
+  .personal-app .habit-table th:last-child { width: 60px; }
+  .personal-app .habit-table .date-cell { white-space: normal; }
+  .personal-app .habit-table .row-actions { flex-direction: column; align-items: flex-end; gap: 0; }
+  .personal-app .habit-table .row-actions button { min-height: 36px; padding-inline: 4px; }
   .personal-app .progress-summary { gap: 18px; }
   .personal-app .overall-value { min-width: 95px; font-size: 40px; }
   .personal-app .report-toolbar { align-items: flex-start; }
