@@ -1,8 +1,11 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { createClient } = require('@libsql/client');
 
 async function openHostedDatabase(url, authToken) {
+  // Hosted connections only need the network client, which has no native SQLite binding.
+  const { createClient } = url.startsWith('file:')
+    ? require('@libsql/client')
+    : require('@libsql/client/web');
   const client = createClient({ url, authToken, intMode: 'number' });
   try {
     const { rows } = await client.execute('PRAGMA foreign_keys');
