@@ -227,25 +227,23 @@ Multiple replicas require a shared limiter/store design; the local implementatio
 is intended for a single Node process. Password resets/email verification are
 outside the planned registration/login stories.
 
-## Deploying to Render
+## Deploying to Render with Turso
 
-Not deployed yet. One Node web service serves both the API and the built
-frontend. Create it from this repository with:
+Use an empty Turso Cloud libSQL database and deploy the `final-integration`
+branch with the Render Blueprint in `render.yaml`. It creates one free Node
+web service for both the frontend and API. Render prompts for
+`TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Enter the database URL and its
+application token in Render’s dashboard. Render generates the session secret.
 
-- Build command: `cd client && npm ci --include=dev && npm run build && cd ../server && npm ci`
-  (`--include=dev` keeps Vite installed when `NODE_ENV=production`).
-- Start command: `cd server && npm run db:init && npm start`. `db:init` only
-  creates missing tables, so it is safe on every start.
-- Environment: `NODE_ENV=production`, `SESSION_SECRET` (at least 32 random
-  bytes), `HOST=0.0.0.0`, `TRUST_PROXY=1`, and
-  `DATABASE_PATH=/var/data/groupwork.db`. Render sets `PORT`.
-- A persistent disk mounted at `/var/data`. Sessions live in the same database
-  file. Without a disk, every deploy or restart wipes all accounts and data.
-  Check Render's current plans: disks have not been available on the free tier.
+The server initializes the hosted schema on startup. Turso stores accounts,
+habits, events, and sessions across Render restarts. The local setup still uses
+SQLite, and `npm run demo --prefix server` still uses the separate local
+rehearsal database.
 
-Production cookies are Secure, and `TRUST_PROXY=1` lets Express see Render's
-HTTPS. Run a single instance; the rate limiters are in memory.
-
+After deployment, open the HTTPS URL on a second device. Register two test
+accounts, check off a habit, and verify that an RSVP survives an app restart.
+Record the verified URL here for the final presentation. The free web service
+can take about a minute to wake after inactivity.
 
 ## Habit and progress behavior
 

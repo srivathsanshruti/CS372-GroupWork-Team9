@@ -76,6 +76,8 @@ async function startDemo() {
   process.env.DATABASE_PATH = demoPath;
   process.env.HOST = '127.0.0.1';
   process.env.PORT = '3002';
+  delete process.env.TURSO_DATABASE_URL;
+  delete process.env.TURSO_AUTH_TOKEN;
   // The server reads DATABASE_PATH on import. Use a separate entry process.
   const { spawn } = require('node:child_process');
   const server = spawn(process.execPath, [path.join(__dirname, 'index.js')], { stdio: 'inherit' });
