@@ -127,6 +127,7 @@ Errors use `{ "error": "message" }`.
 | GET | `/api/groups/:id/encouragements` | Current members only; latest 50 messages with author names, 200; nonmember gets 403 |
 | POST | `/api/groups/:id/encouragements` | `{message}` (1–500 trimmed characters); current member posts as the signed-in user, returns message, 201; nonmember gets 403 |
 | PUT | `/api/groups/:id` | Same fields as create, creator only, 200 |
+| PUT | `/api/groups/:id/visibility/private` | Creator only; keeps the group visible to its existing members, 204 |
 | DELETE | `/api/groups/:id` | Creator only; removes members, messages and events, 204 |
 | POST | `/api/groups/:id/members` | Join as the signed-in user, 201; already a member returns 409 |
 | DELETE | `/api/groups/:id/members/me` | Leave, 204; the creator gets 409. Also removes your RSVPs to the group's events |
@@ -281,7 +282,7 @@ npm test --prefix client -- --coverage --collectCoverageFrom='src/**/*.{js,jsx}'
 npm run build --prefix client
 ```
 
-130 tests passed (80 backend and 50 frontend), and the production build
+131 tests passed (81 backend and 50 frontend), and the production build
 succeeded. The integration coverage run reported 96.95% server line coverage for loaded modules and
 90.55% frontend line coverage across `client/src`. The longer server test
 timeout accommodates the repeated bcrypt checks on slower machines.

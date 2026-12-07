@@ -248,3 +248,22 @@ test('encouragement messages can only be read and posted by current group member
   await member.get(url).expect(403);
   await member.post(url).send({ message: 'Still cheering!' }).expect(403);
 });
+
+test('private demo groups disappear from other accounts’ discovery and cannot be joined by URL', async () => {
+  const owner = request(appFor(1));
+  const member = request(appFor(2));
+  const outsider = request(appFor(3));
+  const endpoint = '/api/groups/1/visibility/private';
+
+  await member.put(endpoint).expect(403);
+  await owner.put(endpoint).expect(204);
+  await owner.put(endpoint).expect(204);
+  expect((await outsider.get('/api/groups').expect(200)).body.map(group => group.id)).not.toContain(1);
+  expect((await outsider.get('/api/groups/courses').expect(200)).body).not.toContain('CS 372');
+  await outsider.get('/api/groups/1').expect(404);
+  await outsider.post('/api/groups/1/members').expect(404);
+  await outsider.get('/api/groups/1/events').expect(404);
+  expect((await member.get('/api/groups?mine=1').expect(200)).body.map(group => group.id)).toContain(1);
+  expect((await member.get('/api/groups/courses').expect(200)).body).toContain('CS 372');
+  await member.get('/api/groups/1').expect(200);
+});

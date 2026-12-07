@@ -3,6 +3,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const bcrypt = require('bcrypt');
 const { openDatabase } = require('./db');
+const { initializeDatabase } = require('./initDb');
 const { query } = require('./lib/database');
 const { currentDate } = require('./lib/progress');
 const { storeFrequency, isScheduled } = require('./lib/habitSchedule');
@@ -13,7 +14,7 @@ const password = 'CampusDemo2026!';
 async function prepareDemo() {
   try {
     await fs.access(demoPath);
-    return;
+    return initializeDatabase(demoPath);
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }

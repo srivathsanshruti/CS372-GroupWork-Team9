@@ -12,6 +12,10 @@ const GROUP_COLUMNS = `g.id, g.name, g.course, g.description, g.meeting_info, g.
   EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.user_id = ?) AS is_member,
   (g.creator_id = ?) AS is_owner`;
 
+// Private groups appear only to their current members.
+const GROUP_MEMBERSHIP = 'EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.user_id = ?)';
+const GROUP_VISIBILITY = `(NOT EXISTS (SELECT 1 FROM private_study_groups p WHERE p.group_id = g.id) OR ${GROUP_MEMBERSHIP})`;
+
 const toGroup = row => row && {
   ...row,
   is_member: Boolean(row.is_member),
@@ -24,7 +28,7 @@ const likePattern = text => '%' + text.replace(/[\\%_]/g, char => '\\' + char) +
 // Filters: q matches name, course or description; course is an exact,
 // case-insensitive match; mine limits results to groups the viewer belongs to.
 async function listGroups(db, viewerId, { q, course, mine } = {}) {
-  const where = [], params = [viewerId, viewerId];
+  const where = [mine ? GROUP_MEMBERSHIP : GROUP_VISIBILITY], params = [viewerId, viewerId, viewerId];
   if (q) {
     where.push("(g.name LIKE ? ESCAPE '\\' OR g.course LIKE ? ESCAPE '\\' OR g.description LIKE ? ESCAPE '\\')");
     const pattern = likePattern(q);
@@ -34,20 +38,16 @@ async function listGroups(db, viewerId, { q, course, mine } = {}) {
     where.push('g.course = ? COLLATE NOCASE');
     params.push(course);
   }
-  if (mine) {
-    where.push('EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.user_id = ?)');
-    params.push(viewerId);
-  }
   const rows = await query(db, 'all', `SELECT ${GROUP_COLUMNS}
     FROM study_groups g JOIN users u ON u.id = g.creator_id
-    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    WHERE ${where.join(' AND ')}
     ORDER BY g.name COLLATE NOCASE, g.id LIMIT ${MAX_LIST}`, params);
   return rows.map(toGroup);
 }
 
 async function getGroup(db, viewerId, groupId) {
   return toGroup(await query(db, 'get', `SELECT ${GROUP_COLUMNS}
-    FROM study_groups g JOIN users u ON u.id = g.creator_id WHERE g.id = ?`, [viewerId, viewerId, groupId]));
+    FROM study_groups g JOIN users u ON u.id = g.creator_id WHERE g.id = ? AND ${GROUP_VISIBILITY}`, [viewerId, viewerId, groupId, viewerId]));
 }
 
 function listMembers(db, groupId) {
@@ -57,9 +57,10 @@ function listMembers(db, groupId) {
 
 // Grouped case-insensitively to match the course filter, so "CS 372" and
 // "cs 372" appear once. MIN picks a stable spelling for each course.
-function listCourses(db) {
-  return query(db, 'all', `SELECT MIN(course) AS course FROM study_groups
-    WHERE course IS NOT NULL AND course <> '' GROUP BY course COLLATE NOCASE ORDER BY course COLLATE NOCASE`)
+function listCourses(db, viewerId) {
+  return query(db, 'all', `SELECT MIN(course) AS course FROM study_groups g
+    WHERE course IS NOT NULL AND course <> '' AND ${GROUP_VISIBILITY}
+    GROUP BY course COLLATE NOCASE ORDER BY course COLLATE NOCASE`, [viewerId])
     .then(rows => rows.map(row => row.course));
 }
 
@@ -91,11 +92,18 @@ async function deleteGroup(db, ownerId, groupId) {
   return result.changes > 0;
 }
 
+async function makeGroupPrivate(db, ownerId, groupId) {
+  await query(db, 'run', `INSERT INTO private_study_groups (group_id)
+    SELECT id FROM study_groups WHERE id = ? AND creator_id = ?
+    ON CONFLICT (group_id) DO NOTHING`, [groupId, ownerId]);
+}
+
 // Returns false when the user is already a member.
 async function joinGroup(db, userId, groupId) {
   try {
-    await query(db, 'run', 'INSERT INTO group_members(group_id,user_id) VALUES (?,?)', [groupId, userId]);
-    return true;
+    const result = await query(db, 'run', `INSERT INTO group_members(group_id,user_id)
+      SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM private_study_groups WHERE group_id = ?)`, [groupId, userId, groupId]);
+    return result.changes > 0;
   } catch (error) {
     if (error.code === 'SQLITE_CONSTRAINT' && /UNIQUE/.test(error.message)) return false;
     throw error;
@@ -113,6 +121,7 @@ async function leaveGroup(db, userId, groupId) {
 }
 
 module.exports = {
+  makeGroupPrivate,
   MAX_LIST, listGroups, getGroup, listMembers, listCourses,
   createGroup, updateGroup, deleteGroup, joinGroup, leaveGroup
 };

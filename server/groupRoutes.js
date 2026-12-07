@@ -61,7 +61,7 @@ function createGroupRouter(db) {
     if (filters.q === null || filters.course === null) return res.status(400).json({ error: 'Search text is limited to 100 characters and course to 40.' });
     res.json(await groups.listGroups(db, req.currentUser.id, filters));
   });
-  router.get('/courses', async (req, res) => res.json(await groups.listCourses(db)));
+  router.get('/courses', async (req, res) => res.json(await groups.listCourses(db, req.currentUser.id)));
 
   router.post('/', async (req, res) => {
     const fields = readGroupFields(req.body || {});
@@ -128,6 +128,14 @@ function createGroupRouter(db) {
     if (!fields) return res.status(400).json({ error: invalidGroup });
     if (!await groups.updateGroup(db, req.currentUser.id, group.id, fields)) return res.status(404).json({ error: 'Group not found.' });
     res.json(await groups.getGroup(db, req.currentUser.id, group.id));
+  });
+
+  router.put('/:id/visibility/private', async (req, res) => {
+    const group = await groups.getGroup(db, req.currentUser.id, req.groupId);
+    if (!group) return res.status(404).json({ error: 'Group not found.' });
+    if (!group.is_owner) return res.status(403).json({ error: 'Only the group creator can change visibility.' });
+    await groups.makeGroupPrivate(db, req.currentUser.id, group.id);
+    res.status(204).end();
   });
 
   router.delete('/:id', async (req, res) => {

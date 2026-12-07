@@ -2,9 +2,9 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { openDatabase, databasePath } = require('./db');
 
-async function initializeDatabase() {
+async function initializeDatabase(filePath = databasePath) {
   const schema = await fs.readFile(path.join(__dirname, 'schema.sql'), 'utf8');
-  const db = await openDatabase();
+  const db = await openDatabase(filePath);
   const exec = (sql) => new Promise((resolve, reject) => {
     db.exec(sql, (error) => error ? reject(error) : resolve());
   });
@@ -12,7 +12,7 @@ async function initializeDatabase() {
     await exec('BEGIN TRANSACTION;');
     await exec(schema);
     await exec('COMMIT;');
-    console.log(`Database initialized: ${databasePath}`);
+    console.log(`Database initialized: ${filePath}`);
   } catch (error) {
     await exec('ROLLBACK;').catch(() => {});
     throw error;

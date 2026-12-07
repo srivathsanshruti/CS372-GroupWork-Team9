@@ -85,3 +85,7 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_expiry ON auth_sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS private_study_groups (
+  group_id INTEGER PRIMARY KEY REFERENCES study_groups(id) ON DELETE CASCADE
+);
